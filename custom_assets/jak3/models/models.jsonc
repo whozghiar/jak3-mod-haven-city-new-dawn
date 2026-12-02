@@ -1,0 +1,28 @@
+// Haven City: New Dawn's models made by scripts/modding/mod_models.py from the player's own Jak 2
+// and Jak 3 discs (at a launcher install, by the mod's extractor before its decompile; in
+// development, task modding-models): no model of either game is kept in the repository. The level
+// port (custom_assets/jak3/ports/jak2-haven-city/port.jsonc) makes the others; it only checks these
+// ("made_by": "mod_models") and adds them to its levels.
+{
+  "games": ["jak2", "jak3"],
+  "rips": {
+    "jak2/forresca": "FRA.DGO",
+    "jak3/ctypesa": "CTYPESA.DGO"
+  },
+  "models": {
+    // The war mode's blue jetpack guard (Freedom League), the Battlefront mod's way: Jak 2's jetpack
+    // guard (34 joints, its 17 clips, built at 15 frames a second: the port's build_actor) with the
+    // Jak 3 blue guard's own cguardgame-* textures, which share the red ones' names. Clips in the
+    // order the flying-turret code plays them: 2 idle, 3 fly-forward (its hover), 4 shoot0 (its
+    // fire). The red one (hj2-hover-red) is the level port's, as ripped.
+    "hj2-hover-blue": {
+      "mesh": "jak2/forresca/crimson-guard-hover-lod0.glb",
+      "clips": ["idle", "fly-forward", "shoot0", "fly-right", "fly-left", "fly-back", "knocked0",
+                "knocked0-recover", "knocked1", "knocked1-recover", "death-right", "death-left",
+                "death-left-fall", "death-right-fall", "death-instant", "death-land", "explode-idle"],
+      "clip_prefix": "crimson-guard-hover-",
+      "textures_from": "jak3/ctypesa/crimson-guard-lod0.glb",
+      "texture_prefix": "cguardgame-"
+    }
+  }
+}

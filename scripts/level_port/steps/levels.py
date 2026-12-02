@@ -21,6 +21,7 @@ Inputs (a source game extraction first):
   the source game's regions and continue points (games/<source>.py)
 """
 
+import sys
 import json
 import math
 import os
@@ -562,9 +563,18 @@ def model_spec(ctx, model):
 def build_model(ctx, spec):
     """<model>.glb for build-actor, rebuilt from the source game's rip. An "anims" entry is
     [rip, animation, our name], or a clip of the model's own rip: "x" (the rip's <art group>-x,
-    named <model>-x) or [x, y] (the rip's <art group>-x, named <model>-y)."""
+    named <model>-x) or [x, y] (the rip's <art group>-x, named <model>-y). A spec with
+    "made_by": "mod_models" is a model scripts/modding/mod_models.py made before (the mod's
+    custom_assets/<game>/models/models.jsonc, run at the decompile, before the port): it is only
+    checked, and its other keys (build_actor) still apply."""
     port = ctx.port
     model = spec["model"]
+    if spec.get("made_by") == "mod_models":
+        path = f"{port.models_dir}/{model}.glb"
+        if not os.path.exists(path):
+            sys.exit(f"{model}: made by mod_models, missing ({path}): run task modding-models")
+        print(f"    {model}: made by mod_models")
+        return
     group = spec["rip"].rsplit("/", 1)[-1].removesuffix("-lod0.glb")
     anims = []
     for entry in spec.get("anims", []):
@@ -1395,9 +1405,13 @@ def write_build_file(ctx, built_levels):
             if model not in declared:
                 declared.add(model)
                 # the model's own build-actor options (GOAL values: :framerate 15.0...)
-                opts = "".join(f" :{key} {value}" for key, value in
-                               (model_spec(ctx, model) or {}).get("build_actor", {}).items())
-                lines.append(f'(build-actor "{model}" :gen-mesh #t{opts})')
+                spec = model_spec(ctx, model) or {}
+                opts = "".join(f" :{key} {value}" for key, value in spec.get("build_actor", {}).items())
+                # the port's models carry their invisible collide meshes for gen-mesh; one of
+                # mod_models has none (gen-mesh would make them from the render mesh and fail on a
+                # primitive of more than 255 vertices)
+                gen = "" if spec.get("made_by") == "mod_models" else " :gen-mesh #t"
+                lines.append(f'(build-actor "{model}"{gen}{opts})')
         for obj in built["code"]:
             stem = obj[: -len(".o")] if obj.endswith(".o") else obj
             if stem in declared or not os.path.exists(f"{port.code_dir}/{stem}.gc"):

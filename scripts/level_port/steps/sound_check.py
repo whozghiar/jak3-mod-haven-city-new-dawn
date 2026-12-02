@@ -548,7 +548,8 @@ class Check:
         out, seen = [], set()
         for cls, spec in models:
             played = self.code.closure({cls}, self.mod_files)
-            for rip in [spec["rip"]] + [e["rip"] for e in spec.get("extras", [])]:
+            # a model mod_models makes has no "rip" here (its manifest is models.jsonc)
+            for rip in ([spec["rip"]] if "rip" in spec else []) + [e["rip"] for e in spec.get("extras", [])]:
                 # the rip's art group: <model>-ag.go, or a shorter name's (an extra's parent)
                 name = os.path.basename(rip).replace("-lod0.glb", "")
                 while "-" in name and not os.path.exists(f"{raw}/{name}-ag.go"):

@@ -1418,14 +1418,13 @@
                          "anims": [["stab-attack", "pad0"], ["stab-attack", "pad1"], "idle", "walk", "run", "notice", "knocked", "knocked-land", "blue-hit", "blue-hit-land", "blue-hit-land-death", "yellow-hit0", "yellow-hit0-land", "yellow-hit1", "yellow-hit1-land", "die", "rifle-butt", "idle-to-stab-idle", "stab-idle-loop", "stab-idle-to-attack", "stab-attack", "stab-attack-to-stab-idle", "stab-idle-to-idle", "stab-shuffle", "gun-attack", "attack-shoot-knee-start", "attack-shoot-knee-loop", "attack-shoot-knee", "attack-shoot-knee-end", "knocked-back", "knocked-back-land", "get-up-front", "get-up-back", "bike-stance", "car-stance", "grenade-attack", "jump-high", "die-falling", "jump-right", "jump-left", "knocked-from-car", "knocked-from-bike", ["notice", "grenade-reload"], ["stab-idle-to-idle", "cock-gun"], ["idle-to-stab-idle", "shield-pull-out"], ["stab-idle-loop", "shield-idle"], ["gun-attack", "shield-fire"], ["gun-attack", "shield-fire-loop"], ["walk", "shield-walk"], ["stab-shuffle", "shield-shuffle"], ["yellow-hit1", "shield-hit-knock"], ["blue-hit", "shield-flinch"], ["walk", "shield-advance"], ["stab-shuffle", "shield-sidle"]]},
     // Jak 2's jetpack guard (crimson-guard-hover, 34 joints) for Jak 3's stock flying-turret code: its
     // 17 clips with the three that code plays first (2 idle, 3 fly-forward for its hover, 4 shoot0
-    // for its fire), then the others. 15 frames per second. Blue: the Freedom League's, its red
-    // armor (cguardgame-metalered-01 and -shouldershield, hues -5 to 5 degrees; the leather is 10
-    // to 20) turned to the blue of Jak 3's guard textures (217 degrees)
+    // for its fire), then the others. 15 frames per second.
     "hj2-hover-red": {"model": "hj2-hover-red", "rip": "forresca/crimson-guard-hover-lod0.glb", "prims": null, "collide": null, "build_actor": {"framerate": 15.0},
                       "anims": ["idle", "fly-forward", "shoot0", "fly-right", "fly-left", "fly-back", "knocked0", "knocked0-recover", "knocked1", "knocked1-recover", "death-right", "death-left", "death-left-fall", "death-right-fall", "death-instant", "death-land", "explode-idle"]},
-    "hj2-hover-blue": {"model": "hj2-hover-blue", "rip": "forresca/crimson-guard-hover-lod0.glb", "prims": null, "collide": null, "build_actor": {"framerate": 15.0},
-                       "recolor": {"hues": [-8, 8], "rotate": 217, "min_saturation": 0.3},
-                       "anims": ["idle", "fly-forward", "shoot0", "fly-right", "fly-left", "fly-back", "knocked0", "knocked0-recover", "knocked1", "knocked1-recover", "death-right", "death-left", "death-left-fall", "death-right-fall", "death-instant", "death-land", "explode-idle"]},
+    // The blue one is made by scripts/modding/mod_models.py (custom_assets/jak3/models/models.jsonc),
+    // the Battlefront mod's way: Jak 3's blue guard textures (cguardgame-*, from the Jak 3 disc) on
+    // Jak 2's jetpack guard, instead of its red armor turned blue
+    "hj2-hover-blue": {"model": "hj2-hover-blue", "made_by": "mod_models", "build_actor": {"framerate": 15.0}},
     // Jak 2's Krimzon Guard troop transport (hj2-transport.gc): all its clips in the rip's order
     // (2 idle, 3 hatch-open, 4 hatch-close; 60 frames per second, build-actor's default). Its
     // collision is the class's spheres (the box made here is unused)
