@@ -338,14 +338,28 @@ sound and death effects) are looked up in; its own meshes stay. Those effects ne
 effect-control, which a process only gets when its model has an effect-name lump (effect-control's
 new), and the Krimzon Guard models (build-actor) have none: without it they made no step or gun
 sound and skipped the blue guard's death effect (death-default), vanishing at once. It gets one,
-made like effect-control's new does. Returns nothing. Side effects: the draw-control's art-group,
-the skeleton's effect-control (process heap)."
+made like effect-control's new does. The clip initialize-skeleton already put on a channel (its own
+model's idle) is swapped for the blue guard's clip of the same index (the models' clips are in
+crimson-guard-ag's order), so that not even the first frames play a Krimzon Guard model's own clip.
+Returns nothing. Side effects: the draw-control's art-group, the active channels' clips, the
+skeleton's effect-control (process heap)."
   (when (and (hj2-war-kg? this) (-> this level))
     (let ((ag (load-to-heap-by-name (-> this level art-group) "crimson-guard" 'test global 0)))
       (when (and ag
                  (= (-> ag type) art-group)
                  (= (-> (the-as art-joint-geo (-> ag data 0)) length) (-> this draw jgeo length))
                  )
+        (let ((own (-> this draw art-group)))
+          (dotimes (i (-> this skel active-channels))
+            (let ((fg (-> this skel root-channel i frame-group)))
+              (dotimes (k (min (-> own length) (-> ag length)))
+                (if (and (nonzero? fg) (= (-> own data k) fg) (= (-> ag data k type) art-joint-anim))
+                    (set! (-> this skel root-channel i frame-group) (the-as art-joint-anim (-> ag data k)))
+                    )
+                )
+              )
+            )
+          )
         (set! (-> this draw art-group) ag)
         (when (not (-> this skel effect))
           (let ((ec (the-as effect-control ((method-of-type object new) 'process effect-control (the-as int (-> effect-control size))))))
@@ -731,9 +745,10 @@ renderer does the blue guard's; stops early if the model's process is gone. Then
   "Called by the enemy event handler on 'death-start (enemy.gc: the death-default effect just set the
 draw's death timer): for a Krimzon Guard model (a war guard or a soldier of the places), the death
 timer cleared before the frame is drawn (the generic renderer it would switch the model to can't
-draw a custom model) and a small process that gives it the blue guard's death cloud
-(hj2-war-death-fx). Returns nothing."
-  (when (hj2-war-kg? this)
+draw a custom model) and a small process that gives it its death cloud (hj2-war-death-fx). A blue
+guard of the war (hj2-war-guard?: the war on, Jak 2's world) dies the same way, so both sides die
+alike; a blue guard out of the war keeps Jak 3's own dissolve. Returns nothing."
+  (when (or (hj2-war-kg? this) (hj2-war-guard? this))
     (set! (-> this draw death-timer) (the-as uint 0))
     (process-spawn-function process hj2-war-death-fx (process->handle this) :name "hj2-death-fx" :to *default-pool*)
     )
