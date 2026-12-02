@@ -224,6 +224,10 @@ settings. No side effects."
 (defconstant HJ2_HOVER_IDLE 2)
 (defconstant HJ2_HOVER_FLY_FORWARD 3)
 (defconstant HJ2_HOVER_SHOOT 4)
+;; frames of a jetpack guard's looping clip a 60th of a second: its clips are built at 15 frames a
+;; second (the port's build_actor :framerate 15.0); 0.5 played its hover twice too fast (the
+;; Battlefront mod's BF_HOVER_RATE, measured there)
+(defconstant HJ2_HOVER_RATE 0.25)
 
 ;; Looks ////////////////////////////////////////////////////////////////////////////////////////
 ;;
@@ -638,14 +642,18 @@ nothing."
 
 (defun hj2-war-hover-hatred ((this process) (other process))
   "How much a jetpack guard of the war hates other (kg-squad-member.gc enemy->hatred-val, which
-otherwise hates every process with the guard mask, red guards included): a unit of the other side
-0.5, of its own side -1 (never); Jak 0.3 for a Krimzon Guard, -1 for a Freedom League one; Krimzon
-Guard robots 0.5 for a Freedom League one; anything else -1. No side effects."
+otherwise hates every process with the guard mask, red guards included): a jetpack guard of the
+other side 0.9 (the jetpack guards fight each other in the air first: at 0.5, as the guards on foot,
+they aimed at another jetpack guard in 1 sample in 25, measured over 90 s of war), a guard of the
+other side 0.5, one of its own side -1 (never); Jak 0.3 for a Krimzon Guard, -1 for a Freedom League
+one; Krimzon Guard robots 0.5 for a Freedom League one; anything else -1. No side effects."
   (let ((mine (hj2-war-guard-side this))
         (theirs (hj2-war-guard-side other))
         )
     (cond
-      ((>= theirs 0) (if (= theirs mine) -1.0 0.5))
+      ((and (>= theirs 0) (= theirs mine)) -1.0)
+      ((and (>= theirs 0) (hj2-war-hover? other)) 0.9)
+      ((>= theirs 0) 0.5)
       ((= (-> other type) target) (if (= mine HJ2_SIDE_KG) 0.3 -1.0))
       ((logtest? (process-mask kg-robot) (-> other mask)) (if (= mine HJ2_SIDE_FF) 0.5 -1.0))
       (else -1.0)
@@ -653,9 +661,30 @@ Guard robots 0.5 for a Freedom League one; anything else -1. No side effects."
     )
   )
 
+(defun hj2-war-hover-sees? ((this process) (other process))
+  "Called by flying-turret kg-squad-member-method-219 (flying-turret.gc), which lets a flying turret
+target only what is below it, within 60 m across and 15 m up or down: a jetpack guard of the war
+also targets a jetpack guard of the other side above it, in the same box. Without it, of two
+jetpack guards at about the same height, only the higher one aimed at the other (seen for 5 s in a
+test: the blue one at the red one all along, the red one at a guard on foot). #f for anything else,
+which keeps the stock test. No side effects."
+  (and (hj2-war-hover? this)
+       (hj2-war-hover? other)
+       (!= (hj2-war-guard-side this) (hj2-war-guard-side other))
+       (let ((a (-> (the-as process-drawable this) root trans))
+             (b (-> (the-as process-drawable other) root trans))
+             )
+         (and (< (vector-vector-xz-distance a b) (meters 60))
+              (< (fabs (- (-> a y) (-> b y))) (meters 15))
+              )
+         )
+       )
+  )
+
 (defun hj2-war-hover-animate ((this process-drawable) (speed float))
   "Called by flying-turret enemy-common-post (flying-turret.gc): a jetpack guard loops its idle or
-forward-flight clip by its speed (units per second); the turret code only holds its idle pose. The
+forward-flight clip by its speed (units per second), HJ2_HOVER_RATE frames a 60th of a second; the
+turret code only holds its idle pose. The
 firing clip, when the turret code plays it, is left alone. Returns nothing."
   (when (and (hj2-war-hover? this) (nonzero? (-> this skel)) (> (-> this skel active-channels) 0))
     (let ((chan (-> this skel root-channel 0))
@@ -679,7 +708,7 @@ firing clip, when the turret code plays it, is left alone. Returns nothing."
             (set! (-> chan frame-num) 0.0)
             )
           (let ((last (the float (+ (-> want frames num-frames) -1))))
-            (set! (-> chan frame-num) (+ (-> chan frame-num) (* 0.5 (-> this clock time-adjust-ratio))))
+            (set! (-> chan frame-num) (+ (-> chan frame-num) (* HJ2_HOVER_RATE (-> this clock time-adjust-ratio))))
             (if (>= (-> chan frame-num) last)
                 (set! (-> chan frame-num) 0.0)
                 )
@@ -881,7 +910,7 @@ request keeps its type. No side effects."
 ;; The war's pools: guards (blue, red, yellow), jetpack guards; the citizens and the city's vehicles
 ;; at most these, of each of their types (3 citizen types, 6 vehicle types).
 (defconstant HJ2_WAR_GUARDS 20)
-(defconstant HJ2_WAR_JETPACKS 3)
+(defconstant HJ2_WAR_JETPACKS 4) ;; two of each side (*hj2-war-look-share*); 3 kept one side at one
 (defconstant HJ2_WAR_WALKERS 1)
 (defconstant HJ2_WAR_VEHICLES 1)
 

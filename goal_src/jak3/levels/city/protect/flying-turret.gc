@@ -11,6 +11,7 @@
 (define-extern hj2-war-attacker-type (function process int int))
 (define-extern hj2-war-hover-animate (function process-drawable float none))
 (define-extern hj2-war-hover-nozzle! (function process-drawable vector vector int symbol))
+(define-extern hj2-war-hover-sees? (function process process symbol))
 
 ;; DECOMP BEGINS
 
@@ -345,7 +346,9 @@
 
 (defmethod kg-squad-member-method-219 ((this flying-turret) (arg0 process-focusable))
   (let ((s4-0 (get-trans arg0 0)))
-    (or (and (< (vector-vector-xz-distance-squared (-> this root trans) s4-0) (square 245760.0))
+    ;; og:jak2-haven-city added: a jetpack guard of the war also sees the other side's above it
+    (or (hj2-war-hover-sees? this arg0)
+        (and (< (vector-vector-xz-distance-squared (-> this root trans) s4-0) (square 245760.0))
              (< (fabs (- (-> s4-0 y) (-> this root trans y))) 61440.0)
              (< (-> s4-0 y) (-> this root trans y))
              )
