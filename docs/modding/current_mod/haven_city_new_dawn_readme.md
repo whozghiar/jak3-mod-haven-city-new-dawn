@@ -422,6 +422,43 @@ of 3 minutes of war, every vehicle's pilot checked against its color as it came 
 of the wrong side. The transports' guards in the last two: 39 landed and fought (rifle, grenade
 launcher, or knocked back on landing), 0 vanished.
 
+### 5.9 Jetpack guards
+
+Each side has its jetpack guards: red ones with the Krimzon Guards, blue ones with the Freedom
+League. They are Jak 3's `flying-turret` drawn with Jak 2's jetpack guard (`hj2-war-turret-skel-name`),
+4 out at most during the war (`HJ2_WAR_JETPACKS`), two of each side, and none with the war off.
+
+Who they shoot (`hj2-war-hover-hatred`): a jetpack guard of the other side first (0.9), then the
+other side's guards on foot (0.5); Jak for a red one; never their own side. The guards on foot of
+each side shoot the other side's jetpack guards and leave their own alone (the red ones register
+as the faction praxis-kguard, the blue ones as Jak 3's rifle guards, `hj2-war-attacker-type`).
+
+Jak 3's flying turret only aims at what is below it (`kg-squad-member-method-219`,
+`flying-turret.gc`): of two jetpack guards at about the same height, only the higher one aimed at
+the other. A jetpack guard of the war also sees the other side's above it, within the same 60 m
+across and 15 m up or down (`hj2-war-hover-sees?`).
+
+Their clips, built at 15 frames a second, loop at 0.25 frame a 60th of a second
+(`HJ2_HOVER_RATE`); 0.5 played their hover twice too fast.
+
+Measured in game (tests `jetpacks` and `jets-fight`, [the test notebook](haven_city_new_dawn_tests.md)),
+90 s of war in the slums, sampled 4 times a second:
+
+| | Before | Now |
+|---|---|---|
+| Jetpack guards out at once, at most | 1 red, 2 blue | 2 red, 2 blue |
+| Samples of a red jetpack guard aiming at a blue one | 54 of 316 | 62 of 547 |
+| Samples of a blue jetpack guard aiming at a red one | 78 of 602 | 157 of 518 |
+| Guards on foot aiming at a jetpack guard of their own side | (not counted) | 0 |
+
+A red and a blue jetpack guard brought in front of Jak, the guards near him removed: before
+`hj2-war-hover-sees?`, the blue one aimed at the red one for 5 s and the red one at a guard on foot;
+after, each aimed at the other in 299 frames of 300.
+
+![A blue and a red jetpack guard](../../img/mod/war-jetpacks.jpg)
+
+![A red and a blue jetpack guard fighting over the slums](../../img/mod/war-jetpacks-fight.gif)
+
 ## 6. Color variants
 
 ### 6.1 The models and their textures
@@ -433,7 +470,7 @@ The objects asked for, with the Jak 2 model each is rebuilt from (under
 | Object | Jak 2 model (rip) | Generated models | Textures |
 |---|---|---|---|
 | Krimzon Guard (unit) | `forresca/crimson-guard-lod0.glb` | `hj2-kg-red`, `hj2-kg-red-gl`, `hj2-kg-yellow`, `hj2-kg-yellow-gl` | 46, among them the red armor `cguardgame-metalered-01`, `-shouldershield`, `-armshield`, `-scarf` and the yellow armor `darkguard-headshield`, `-scarf`, `-shouldershield`, `-armshield` |
-| Krimzon Guard (jetpack) | `forresca/crimson-guard-hover-lod0.glb` | `hj2-hover-red`, `hj2-hover-blue` | 19, red: `cguardgame-metalered-01`, `cguardgame-shouldershield` |
+| Krimzon Guard (jetpack) | `forresca/crimson-guard-hover-lod0.glb` | `hj2-hover-red`; `hj2-hover-blue` is made by `mod_models` ([6.5](#65-the-blue-jetpack-guard-textures-from-jak-3)) | 19, red: `cguardgame-metalered-01`, `cguardgame-shouldershield` |
 | KG transport | `forestb/transport-lod0.glb` | `hj2-transport`, `hj2-transport-blue` | `kgtrns-side01`, `kgtrns-side01-envmap-strength`, `kgtrns-wing01`, `kgtrns-box01`, `kgtrns-topjet01`, `kgtrns-hatch01`, `war-armor-weathered` |
 | City anti-air turret | `ctywide/cty-guard-turret-lod0.glb`, `ctywide/cty-guard-turret-explode-lod0.glb` | `hj2-cty-guard-turret`, `hj2-cty-guard-turret-explode`, `hj2-cty-guard-turret-blue`, `hj2-cty-guard-turret-explode-blue` | `kgt-ribs01`, `kgt-rim01`, `kgt-logo01`, `kgt-gun01` to `kgt-gun05` |
 | Hellcat | `lwidea/hellcat-lod0.glb` | `hj2-hellcat-red`, `hj2-hellcat-blue` (out of the war: Jak 3's own `hellcat-ag`) | 23: `wing01`, `wing02`, `wing02grey01`, `jetTop01`, `jets01`, `backThing01`, `stripe03`, `hood01`, `grillRim01`, `post01`, `turret01`, `lightCase01`, `rail01`, `kcfrontend01`, `light01`, `dash01`, `gunBoxBack01`, `gunbox01`, `gunbox02`, `gunBoxFront01`, `seat01`, `gauge01`, `windshield01` |
@@ -569,6 +606,26 @@ recolors the variants itself.
 Checked: a pack file `kgtrns-wing01-hj2-transport-blue.png` replaced that texture in the rebuilt
 model and the export, the transport's 6 other textures were recolored; in game, the red turret, the
 blue transport, Hellcat and guard bike drew with their renamed textures.
+
+### 6.5 The blue jetpack guard: textures from Jak 3
+
+The blue jetpack guard is not a recolor: it wears the Jak 3 blue guard's own textures, as the
+Battlefront mod's does. Jak 2's and Jak 3's guards name their textures the same (`cguardgame-*`),
+red in Jak 2, blue in Jak 3, so the model is Jak 2's jetpack guard with each `cguardgame-*` image
+taken from Jak 3's guard (16 of its 19 textures; the face, a strap and the jet's own stay Jak 2's).
+
+It is made by master-dev's `scripts/modding/mod_models.py` from the mod's
+`custom_assets/jak3/models/models.jsonc` (`textures_from`, `texture_prefix`), from the player's
+two discs: at a launcher install the extractor runs it before the decompile, the level port after.
+In development: `task modding-models`, then `task level-port`. Its entry in the port's manifest only
+says `"made_by": "mod_models"`: the port checks the file is there, adds the model to its levels with
+its `build_actor` options, and leaves out build-actor's `:gen-mesh` (the port's models carry
+invisible collide meshes for it; this one has none, and a collide mesh made from its render mesh
+fails on a primitive of more than 255 vertices). Its `.glb` is in `.gitignore`, above the port's
+own list.
+
+A texture pack that replaces a `cguardgame-*` texture changes it on the blue jetpack guard as on
+Jak 3's blue guards: they are the same texture.
 
 ## 7. What the repository holds, and what it doesn't
 

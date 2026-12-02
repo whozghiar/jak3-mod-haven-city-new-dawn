@@ -36,9 +36,13 @@ Freedom League.
 - **A living city:** citizens, guards and vehicles, Jak 2's Hellcats and guard bikes, Jak 2's alert.
 - **War mode:** Jak 2's Krimzon Guards against Jak 3's Freedom League, in Jak 2's city and the
   places around it. Both sides move and die alike: the red and yellow guards play the blue guards'
-  animations and die like them, in Jak 3's purple cloud.
+  animations and die like them, in Jak 3's purple cloud. Red and blue jetpack guards, two of each
+  side, fight each other in the air and the guards below; the blue ones wear Jak 3's own blue
+  guard armor.
 
 ![Krimzon Guards and Freedom League guards fighting in Jak 2's slums](docs/img/mod/war-fight.gif)
+
+![A red and a blue jetpack guard fighting over the slums](docs/img/mod/war-jetpacks-fight.gif)
 - **Jak 2's sound:** its music, ambiences and voices.
 - **Mini-games:** Whack-a-Metal-Head, Onin's bubble game, Vin's game.
 - **Time of day** of Jak 2's levels set from the menu; the weather is the Mods menu's Misc options > Weather, with the mod off too.
@@ -96,6 +100,7 @@ optional: the mod's models and their colors are made without it.
    task build-release-decomp
    task level-port -- custom_assets/jak3/ports/jak2-haven-city/port.jsonc
    ```
+   The blue jetpack guard is made from both discs by `task modding-models`.
 3. Build and run: `task repl`, then `(mi)`, then `task boot-game`. In the game, open the Mods menu
    and warp to Haven City.
 
