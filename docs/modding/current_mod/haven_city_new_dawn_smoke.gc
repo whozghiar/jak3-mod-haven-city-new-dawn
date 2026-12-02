@@ -1,0 +1,697 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+;; SMOKE TEST SCENARIOS of Haven City: New Dawn (Jak 3), one numbered scenario per test of the mod's
+;; test notebook (docs/modding/current_mod/haven_city_new_dawn_tests.md). Never list it in game.gd
+;; yourself:
+;;   python scripts/modding/smoke_test.py install jak3 docs/modding/current_mod/haven_city_new_dawn_smoke.gc --scenario <n>
+;;   task compile-check
+;;   python scripts/modding/smoke_test.py run jak3 <test name> --timeout 300   (with the user's go-ahead)
+;;   python scripts/modding/smoke_test.py remove jak3
+;; Every scenario boots in debug (save slot 1), switches the mod (and the war, or not) on through the
+;; Mods menu's own functions, warps through a continue point of the mod and saves nothing.
+;; "SMOKE PASS ..." and "SMOKE FAIL ..." are the results, "SMOKE step ..." marks each action, "SMOKE
+;; DONE" ends the run. Frames of a motion are saved as smoke-rec-<clip>-<n>.png (640 x 360, one every
+;; 2 game frames) for a GIF.
+;;
+;; This file is compiled last into GAME: the mod's GAME code (jak2-haven-city-*.gc) is visible.
+
+(defconstant SMOKE_SCENARIO 1) ;; set by `smoke_test.py install --scenario`
+
+;; ----------------------------------------------------------------------------
+;; Clock, results, screenshots, frame recording
+;; ----------------------------------------------------------------------------
+
+(defun smoke-check ((what string) (ok object))
+  "Print one result: SMOKE PASS <what> when ok is anything but #f, else SMOKE FAIL <what>."
+  ;; ~S prints a string without its quotes (~A keeps them)
+  (format 0 "SMOKE ~S ~S~%" (if ok "PASS" "FAIL") what)
+  (none)
+  )
+
+(defun smoke-step ((what string))
+  "Mark the action about to run: after a crash, the last step printed names it."
+  (format 0 "SMOKE step ~S~%" what)
+  (none)
+  )
+
+;; Screenshot settings of our own, laid out as the kernel's (capture-pc.gc's are debug-only).
+(deftype smoke-shot-settings (structure)
+  ((width   int32)
+   (height  int32)
+   (msaa    int32)
+   (name    uint8  244)
+   )
+  )
+
+(define *smoke-shot* (new 'static 'smoke-shot-settings :width 1280 :height 720 :msaa 4))
+
+(defun smoke-shot ((tag string))
+  "Save <config>/OpenGOAL/jak3/screenshots/smoke-<tag>.png (written about 0.5 s later). The runner
+copies it to out/smoke/<test>/."
+  (set! (-> *smoke-shot* width) 1280)
+  (set! (-> *smoke-shot* height) 720)
+  (format (clear *temp-string*) "smoke-~S" tag)
+  (copyn-charp<-string (-> *smoke-shot* name) *temp-string* 244)
+  (pc-register-screen-shot-settings (the-as screen-shot-settings *smoke-shot*))
+  (pc-screen-shot)
+  (format 0 "SMOKE shot smoke-~S~%" tag)
+  (none)
+  )
+
+(define *smoke-rec* #f)
+(define *smoke-rec-tick* 0)
+(define *smoke-rec-n* 0)
+(define *smoke-rec-clip* (new 'global 'string 32 (the-as string #f)))
+(define *smoke-rec-name* (new 'global 'string 64 (the-as string #f)))
+
+(defun smoke-rec-start ((clip string))
+  "Record a frame every 2 game frames as smoke-rec-<clip>-<n>.png (640 x 360) until smoke-rec-stop."
+  (clear *smoke-rec-clip*)
+  (format *smoke-rec-clip* "~S" clip)
+  (set! *smoke-rec-tick* 0)
+  (set! *smoke-rec-n* 0)
+  (set! (-> *smoke-shot* width) 640)
+  (set! (-> *smoke-shot* height) 360)
+  (pc-register-screen-shot-settings (the-as screen-shot-settings *smoke-shot*))
+  (set! *smoke-rec* #t)
+  (none)
+  )
+
+(defun smoke-rec-stop ()
+  "Stop the recording; print its frame count and the game frames it took."
+  (set! *smoke-rec* #f)
+  (format 0 "SMOKE clip ~S frames ~D ticks ~D~%" *smoke-rec-clip* *smoke-rec-n* *smoke-rec-tick*)
+  (none)
+  )
+
+(defun smoke-rec-frame ()
+  "Once a game frame (smoke-frame): the recording's screenshot when one is due."
+  (when *smoke-rec*
+    (when (zero? (mod *smoke-rec-tick* 2))
+      (clear *smoke-rec-name*)
+      (format *smoke-rec-name* "smoke-rec-~S-~D" *smoke-rec-clip* (+ 1000 *smoke-rec-n*))
+      (copyn-charp<-string (-> *smoke-shot* name) *smoke-rec-name* 244)
+      (pc-screen-shot)
+      (+! *smoke-rec-n* 1)
+      )
+    (+! *smoke-rec-tick* 1)
+    )
+  (none)
+  )
+
+(defbehavior smoke-frame process ()
+  "Give the frame back (one game frame), recording it when a recording runs."
+  (suspend)
+  (smoke-rec-frame)
+  (none)
+  )
+
+(defbehavior smoke-wait process ((secs float))
+  "Wait secs seconds of real time, frame by frame (recording each when a recording runs)."
+  (let ((t0 (-> *display* real-clock frame-counter)))
+    (while (< (- (-> *display* real-clock frame-counter) t0) (the int (* secs 300.0)))
+      (smoke-frame)
+      )
+    )
+  (none)
+  )
+
+;; ----------------------------------------------------------------------------
+;; The war's units
+;; ----------------------------------------------------------------------------
+
+;; kinds of the units the audit counts
+(defconstant SMOKE_KIND_NONE -1)
+(defconstant SMOKE_KIND_GUARD 0)    ;; crimson-guard of the traffic (both sides)
+(defconstant SMOKE_KIND_SOLDIER 1)  ;; hj2-kg-soldier of the places
+(defconstant SMOKE_KIND_PILOT 2)    ;; hj2-hellcat-pilot of a war vehicle
+
+(defun smoke-kind ((p process))
+  "The kind of a unit (SMOKE_KIND_*) by its type, SMOKE_KIND_NONE for anything else."
+  (case (-> p type symbol)
+    (('crimson-guard) SMOKE_KIND_GUARD)
+    (('hj2-kg-soldier) SMOKE_KIND_SOLDIER)
+    (('hj2-hellcat-pilot) SMOKE_KIND_PILOT)
+    (else SMOKE_KIND_NONE)
+    )
+  )
+
+(defun smoke-out? ((p process))
+  "#t for a unit out on the street: drawn, not in its pool's inactive state, alive."
+  (let ((pd (the-as process-drawable p)))
+    (and (nonzero? (-> pd draw))
+         (-> pd draw)
+         (not (logtest? (-> pd draw status) (draw-control-status no-draw)))
+         (not (and (-> p state) (= (-> p state name) 'inactive)))
+         (or (= (smoke-kind p) SMOKE_KIND_PILOT) (< 0.0 (-> (the-as enemy p) hit-points)))
+         )
+    )
+  )
+
+(defun smoke-clip-index ((ag art-group) (fg art))
+  "Index of clip fg in art group ag, -1 when it isn't one of its elements."
+  (let ((found -1))
+    (dotimes (k (-> ag length))
+      (if (= (-> ag data k) fg)
+          (set! found k)
+          )
+      )
+    found
+    )
+  )
+
+;; the audit's counts: samples of each side's units, samples where the unit played clips of
+;; crimson-guard-ag only, and each clip's samples per side (index in crimson-guard-ag)
+(deftype smoke-audit (structure)
+  ((kg        int32)
+   (kg-ok     int32)
+   (ff        int32)
+   (ff-ok     int32)
+   (soldier   int32)
+   (soldier-ok int32)
+   (pilot     int32)
+   (pilot-ok  int32)
+   (bad-shown int32)
+   (other-copy int32)
+   (ag-kg     art-group)
+   (ag-ff     art-group)
+   (hits-kg   int32 128)
+   (hits-ff   int32 128)
+   )
+  )
+
+(define *smoke-audit* (new 'static 'smoke-audit))
+
+(defun smoke-audit-reset ()
+  "Zero the audit's counts."
+  (let ((a *smoke-audit*))
+    (set! (-> a kg) 0)
+    (set! (-> a kg-ok) 0)
+    (set! (-> a ff) 0)
+    (set! (-> a ff-ok) 0)
+    (set! (-> a soldier) 0)
+    (set! (-> a soldier-ok) 0)
+    (set! (-> a pilot) 0)
+    (set! (-> a pilot-ok) 0)
+    (set! (-> a bad-shown) 0)
+    (set! (-> a other-copy) 0)
+    (set! (-> a ag-kg) #f)
+    (set! (-> a ag-ff) #f)
+    (dotimes (i 128)
+      (set! (-> a hits-kg i) 0)
+      (set! (-> a hits-ff i) 0)
+      )
+    )
+  (none)
+  )
+
+(defun smoke-audit-one ((p process-tree))
+  "iterate-process-tree callback: count one unit of the war out on the street, whether its draw takes
+crimson-guard-ag and every active animation channel plays one of Jak 3's guard clips (crimson-guard-*).
+Counts each clip's use by side."
+  (let ((pp (the-as process p)))
+    (when (and (type? p process-drawable) (!= (smoke-kind pp) SMOKE_KIND_NONE) (smoke-out? pp))
+      (let* ((pd (the-as process-drawable p))
+             (kg? (hj2-war-kg? pd))
+             (ag (-> pd draw art-group))
+             (ok (or (string= (-> ag name) "crimson-guard") (string= (-> ag name) "crimson-guard-ag")))
+             (a *smoke-audit*)
+             )
+        (dotimes (i (-> pd skel active-channels))
+          ;; a channel never given a clip holds 0, not #f (a soldier's, read in Dead Town), and a
+          ;; stock blue guard's third channel once held a pointer to no object at all: only a clip
+          ;; whose type reads art-joint-anim is looked at
+          (let* ((raw (-> pd skel root-channel i frame-group))
+                 (fg (the-as art-joint-anim (if (and (nonzero? raw) (= (-> raw type) art-joint-anim)) raw #f)))
+                 (k (if fg (smoke-clip-index ag fg) -1))
+                 )
+            ;; a clip of Jak 3's guard is named crimson-guard-*, one of a Krimzon Guard model's own
+            ;; (build-actor) <model>-*; the clip may come from another level's copy of
+            ;; crimson-guard-ag (k < 0), a stock blue guard's too: counted apart, not a failure
+            (when (and fg (not (string-prefix= "crimson-guard-" (-> fg name))))
+              (set! ok #f)
+              (when (< (-> a bad-shown) 8)
+                (+! (-> a bad-shown) 1)
+                (format 0 "SMOKE bad-clip ~S ~S channel ~D ~S~%" (-> p name) (hj2-war-art-name pd) i (-> fg name))
+                )
+              )
+            (cond
+              ((and fg (< k 0)) (+! (-> a other-copy) 1))
+              ((and (>= k 0) (< k 128))
+               (if kg?
+                   (+! (-> a hits-kg k) 1)
+                   (+! (-> a hits-ff k) 1)
+                   )
+               )
+              )
+            )
+          )
+        (if kg?
+            (set! (-> a ag-kg) ag)
+            (set! (-> a ag-ff) ag)
+            )
+        (case (smoke-kind pp)
+          ((SMOKE_KIND_SOLDIER)
+           (+! (-> a soldier) 1)
+           (if ok (+! (-> a soldier-ok) 1))
+           )
+          ((SMOKE_KIND_PILOT)
+           (when kg?
+             (+! (-> a pilot) 1)
+             (if ok (+! (-> a pilot-ok) 1))
+             )
+           )
+          (else
+            (cond
+              (kg?
+               (+! (-> a kg) 1)
+               (if ok (+! (-> a kg-ok) 1))
+               )
+              (else
+                (+! (-> a ff) 1)
+                (if ok (+! (-> a ff-ok) 1))
+                )
+              )
+            )
+          )
+        (when (and (not ok) (< (-> a bad-shown) 8))
+          (+! (-> a bad-shown) 1)
+          (format 0 "SMOKE bad ~S ~S art-group ~S clip ~S~%" (-> p name) (hj2-war-art-name pd) (-> ag name)
+                  (if (and (> (-> pd skel active-channels) 0) (nonzero? (-> pd skel root-channel 0 frame-group))
+                           (= (-> pd skel root-channel 0 frame-group type) art-joint-anim)
+                           )
+                      (-> pd skel root-channel 0 frame-group name)
+                      "none"
+                      )
+                  )
+          )
+        )
+      )
+    )
+  #f
+  )
+
+(defun smoke-audit-print ()
+  "Print the audit's counts and each clip's samples by side."
+  (let ((a *smoke-audit*))
+    ;; format takes 8 arguments at most: two lines
+    (format 0 "SMOKE audit kg ~D ok ~D | ff ~D ok ~D~%" (-> a kg) (-> a kg-ok) (-> a ff) (-> a ff-ok))
+    (format 0 "SMOKE audit soldiers ~D ok ~D | kg pilots ~D ok ~D~%" (-> a soldier) (-> a soldier-ok) (-> a pilot) (-> a pilot-ok))
+    (format 0 "SMOKE audit channels on another level's crimson-guard-ag ~D~%" (-> a other-copy))
+    (let ((ag (the-as art-group (or (-> a ag-ff) (-> a ag-kg)))))
+      (when ag
+        (dotimes (k (min 128 (-> ag length)))
+          (when (or (nonzero? (-> a hits-kg k)) (nonzero? (-> a hits-ff k)))
+            (format 0 "SMOKE clip-use ~S kg ~D ff ~D~%" (-> ag data k name) (-> a hits-kg k) (-> a hits-ff k))
+            )
+          )
+        )
+      )
+    )
+  (none)
+  )
+
+(defbehavior smoke-audit-run process ((secs float))
+  "Sample every unit of the war 4 times a second for secs seconds (smoke-audit-one)."
+  (let ((t0 (-> *display* real-clock frame-counter)))
+    (while (< (- (-> *display* real-clock frame-counter) t0) (the int (* secs 300.0)))
+      (iterate-process-tree *active-pool* (the-as (function object object) smoke-audit-one) *kernel-context*)
+      (smoke-wait 0.25)
+      )
+    )
+  (none)
+  )
+
+;; the nearest unit found by smoke-nearest-one: its side (HJ2_SIDE_*) and kind wanted, the best
+;; distance so far and its process
+(deftype smoke-pick (structure)
+  ((side   int32)
+   (kind   int32)
+   (dist   float)
+   (proc   process)
+   )
+  )
+
+(define *smoke-pick* (new 'static 'smoke-pick))
+
+(defun smoke-nearest-one ((p process-tree))
+  "iterate-process-tree callback: keep the unit of *smoke-pick*'s side and kind out on the street
+nearest to Jak."
+  (let ((pp (the-as process p)))
+    (when (and (type? p process-drawable)
+               (= (smoke-kind pp) (-> *smoke-pick* kind))
+               (= (hj2-war-guard-side pp) (-> *smoke-pick* side))
+               (smoke-out? pp)
+               )
+      (let ((d (vector-vector-distance (-> (the-as process-drawable p) root trans) (-> *target* control trans))))
+        (when (< d (-> *smoke-pick* dist))
+          (set! (-> *smoke-pick* dist) d)
+          (set! (-> *smoke-pick* proc) pp)
+          )
+        )
+      )
+    )
+  #f
+  )
+
+(defun smoke-nearest ((side int) (kind int))
+  "The unit of side (HJ2_SIDE_*) and kind (SMOKE_KIND_*) out on the street nearest to Jak, #f: none."
+  (set! (-> *smoke-pick* side) side)
+  (set! (-> *smoke-pick* kind) kind)
+  (set! (-> *smoke-pick* dist) (meters 100000))
+  (set! (-> *smoke-pick* proc) #f)
+  (iterate-process-tree *active-pool* (the-as (function object object) smoke-nearest-one) *kernel-context*)
+  (-> *smoke-pick* proc)
+  )
+
+;; hj2-death-fx processes counted by smoke-count-fx-one
+(define *smoke-fx-count* 0)
+
+(defun smoke-count-fx-one ((p process-tree))
+  "iterate-process-tree callback: count a death cloud process (hj2-war-death-fx)."
+  (if (and (type? p process) (string= (-> p name) "hj2-death-fx"))
+      (+! *smoke-fx-count* 1)
+      )
+  #f
+  )
+
+(defun smoke-count-fx ()
+  "The death cloud processes alive now."
+  (set! *smoke-fx-count* 0)
+  (iterate-process-tree *active-pool* (the-as (function object object) smoke-count-fx-one) *kernel-context*)
+  *smoke-fx-count*
+  )
+
+(defun smoke-front-point ((dst vector) (ahead float) (side float))
+  "dst: the point ahead meters in front of Jak along the camera's view (flattened) and side meters to
+its right, at Jak's height. Returns dst."
+  (let ((fwd (new 'stack-no-clear 'vector))
+        (right (new 'stack-no-clear 'vector))
+        )
+    (vector-copy! fwd (-> *math-camera* inv-camera-rot fvec))
+    (set! (-> fwd y) 0.0)
+    (vector-normalize! fwd 1.0)
+    (set-vector! right (-> fwd z) 0.0 (- (-> fwd x)) 1.0)
+    (vector+float*! dst (-> *target* control trans) fwd (meters ahead))
+    (vector+float*! dst dst right (meters side))
+    )
+  dst
+  )
+
+(defun smoke-place ((p process) (ahead float) (side float))
+  "Send unit p jumping to the point ahead meters in front of Jak, side meters to his right (the enemy
+'jump event, as a guard jumps out of a transport: a plain 'move-trans is undone by its navigation)."
+  (let ((pos (smoke-front-point (new 'stack-no-clear 'vector) ahead side)))
+    (send-event p 'jump 0 pos)
+    )
+  (none)
+  )
+
+(defbehavior smoke-wait-landed process ((a handle) (b handle))
+  "Wait until the units a and b (#f: none) left their jump state, 3 s at most."
+  (let ((t0 (-> *display* real-clock frame-counter)))
+    (until (or (> (- (-> *display* real-clock frame-counter) t0) (seconds 3))
+               (not (or (let ((pa (handle->process a))) (and pa (-> pa next-state) (= (-> pa next-state name) 'jump)))
+                        (let ((pb (handle->process b))) (and pb (-> pb next-state) (= (-> pb next-state name) 'jump)))
+                        )
+                    )
+               )
+      (smoke-frame)
+      )
+    (format 0 "SMOKE landed after ~D ms~%" (/ (* 10 (- (-> *display* real-clock frame-counter) t0)) 3))
+    )
+  (none)
+  )
+
+(defun smoke-dying-timer ((h handle))
+  "The death timer of the unit h names once its death cloud started (enemy-flag death-start): -1 while
+it hasn't started (or the unit is gone), else the draw's death-timer (0 when the mod's cloud took over,
+non-zero for Jak 3's own dissolve)."
+  (let ((e (the-as enemy (handle->process h))))
+    (if (and e (logtest? (-> e enemy-flags) (enemy-flag death-start)))
+        (the int (-> e draw death-timer))
+        -1
+        )
+    )
+  )
+
+(deftype smoke-pair-result (structure)
+  ((timer-a  int32)
+   (timer-b  int32)
+   (clouds   int32)
+   )
+  )
+
+(define *smoke-pair* (new 'static 'smoke-pair-result))
+
+(defbehavior smoke-kill-pair process ((a process) (b process) (tag string))
+  "Kill units a and b in the same frame ('instant-death) while a recording runs, then wait until
+both death clouds started (5 s at most). Prints each one's death timer at that frame and the death
+cloud processes alive then (a cloud lasts 15 frames: the two may start further apart). Results in
+*smoke-pair*: clouds is the smaller of the two counts, so 1 or more means each death had one."
+  (let ((ha (process->handle a))
+        (hb (process->handle b))
+        (ta -1)
+        (tb -1)
+        (fa 0)
+        (fb 0)
+        (t0 (-> *display* real-clock frame-counter))
+        )
+    (if a (send-event a 'instant-death))
+    (if b (send-event b 'instant-death))
+    (while (and (or (and a (< ta 0)) (and b (< tb 0)))
+                (< (- (-> *display* real-clock frame-counter) t0) (seconds 5))
+                )
+      (smoke-frame)
+      (when (and a (< ta 0))
+        (set! ta (smoke-dying-timer ha))
+        (if (>= ta 0) (set! fa (smoke-count-fx)))
+        )
+      (when (and b (< tb 0))
+        (set! tb (smoke-dying-timer hb))
+        (if (>= tb 0) (set! fb (smoke-count-fx)))
+        )
+      )
+    (format 0 "SMOKE ~S death timers ~D ~D clouds ~D ~D after ~D ms~%" tag ta tb fa fb
+            (/ (* 10 (- (-> *display* real-clock frame-counter) t0)) 3)
+            )
+    (set! (-> *smoke-pair* timer-a) ta)
+    (set! (-> *smoke-pair* timer-b) tb)
+    (set! (-> *smoke-pair* clouds) (if b (min fa fb) fa))
+    )
+  (none)
+  )
+
+;; ----------------------------------------------------------------------------
+;; Setup
+;; ----------------------------------------------------------------------------
+
+(define *smoke-invuln-saved* #f)
+
+(defun smoke-invulnerable ((on? symbol))
+  "on?: Jak invulnerable (the secret), so that a guard's shot doesn't end a test; off: the player's
+own setting back. Nothing is saved."
+  (cond
+    (on?
+     (set! *smoke-invuln-saved* (logtest? (-> *game-info* secrets) (game-secrets invulnerable)))
+     (logior! (-> *game-info* secrets) (game-secrets invulnerable))
+     )
+    ((not *smoke-invuln-saved*)
+     (logclear! (-> *game-info* secrets) (game-secrets invulnerable))
+     )
+    )
+  (none)
+  )
+
+(defbehavior smoke-go process ((war? symbol) (continue string) (settle float))
+  "Switch the mod on and the war on or off (the Mods menu's own functions), noon, then warp Jak to a
+continue point of the mod and wait settle seconds for its levels and traffic."
+  (smoke-step "mod on")
+  (mod-jak2-haven-city-set-enabled #t)
+  (mod-jak2-haven-city-set-war war?)
+  (smoke-invulnerable #t)
+  (smoke-step continue)
+  (start 'play (get-continue-by-name *game-info* continue))
+  (smoke-wait 3.0)
+  (let ((t0 (-> *display* real-clock frame-counter)))
+    (until (or (and *target* (hj2-world-level-active? (the-as level #f)))
+               (> (- (-> *display* real-clock frame-counter) t0) (seconds 60))
+               )
+      (smoke-frame)
+      )
+    )
+  (smoke-check "Jak is in Jak 2's world" (hj2-world-level-active? (the-as level #f)))
+  (mod-jak2-haven-city-set-hour 12)
+  (smoke-wait settle)
+  (none)
+  )
+
+;; the continue points of the tour (scenario 5)
+(define *smoke-tour* (new 'static 'boxed-array :type string
+  "hj2-ctyport-hiphog" "hj2-palroof-throne" "hj2-ruins-start" "hj2-atoll-start" "hj2-forest-start"
+  "hj2-mountain-top" "hj2-stadium-start"
+  ))
+
+;; ----------------------------------------------------------------------------
+;; The scenarios
+;; ----------------------------------------------------------------------------
+
+(defbehavior smoke-test-code process ()
+  ;; the main thread keeps 256 bytes of stack across a suspend unless told more: the scenario's
+  ;; nested waits outgrew it ("suspend called without enough stack")
+  (stack-size-set! (-> self main-thread) 4096)
+  ;; run under the pause and START menus too, on the real clock
+  (process-mask-clear! (-> self mask) pause menu progress)
+  (set! (-> self clock) (-> *display* real-clock))
+  (format 0 "SMOKE start scenario ~D~%" SMOKE_SCENARIO)
+  ;; a debug boot loads save slot 1: wait for Jak, then for the level around him
+  (let ((t0 (-> *display* real-clock frame-counter)))
+    (until (and *target* (> (- (-> *display* real-clock frame-counter) t0) (seconds 8)))
+      (suspend)
+      )
+    )
+  (case SMOKE_SCENARIO
+    ((1)
+     ;; war-clips: every Krimzon Guard of the war (on foot, from a transport, piloting) plays the blue
+     ;; guard's clips (crimson-guard-ag), in every state the war shows in 60 s
+     (smoke-go #t "havenj2-start" 25.0)
+     (smoke-audit-reset)
+     (smoke-step "audit 60 s")
+     (smoke-rec-start "war")
+     (smoke-wait 8.0)
+     (smoke-rec-stop)
+     (smoke-audit-run 60.0)
+     (smoke-audit-print)
+     (let ((a *smoke-audit*))
+       (smoke-check "Krimzon Guards seen on foot" (> (-> a kg) 0))
+       (smoke-check "every Krimzon Guard on foot plays crimson-guard-ag clips" (and (> (-> a kg) 0) (= (-> a kg) (-> a kg-ok))))
+       (smoke-check "every blue guard plays crimson-guard-ag clips" (= (-> a ff) (-> a ff-ok)))
+       (smoke-check "every Krimzon Guard pilot plays crimson-guard-ag clips" (= (-> a pilot) (-> a pilot-ok)))
+       )
+     (smoke-shot "war-clips")
+     (smoke-wait 1.0)
+     )
+    ((2)
+     ;; war-death: a Krimzon Guard and a blue guard placed side by side in front of Jak and killed in
+     ;; the same frame die alike: the same death clip, the mod's death cloud for both (death timer
+     ;; cleared, one hj2-death-fx each), both hidden once the cloud took over
+     (smoke-go #t "havenj2-start" 25.0)
+     (let ((red (smoke-nearest HJ2_SIDE_KG SMOKE_KIND_GUARD))
+           (blue (smoke-nearest HJ2_SIDE_FF SMOKE_KIND_GUARD))
+           )
+       (smoke-check "a Krimzon Guard and a blue guard out" (and red blue))
+       (when (and red blue)
+         (let ((hr (process->handle red))
+               (hb (process->handle blue))
+               )
+           (smoke-step "place and kill")
+           (smoke-rec-start "death")
+           (smoke-place red 6.0 -2.5)
+           (smoke-place blue 6.0 2.5)
+           (smoke-wait 0.2)
+           (smoke-wait-landed hr hb)
+           (smoke-wait 0.3)
+           (smoke-kill-pair (handle->process hr) (handle->process hb) "red-blue")
+           (smoke-wait 0.1)
+           (let ((pr (the-as process-drawable (handle->process hr)))
+                 (pb (the-as process-drawable (handle->process hb)))
+                 )
+             (smoke-check "same death clip"
+                          (and pr pb (> (-> pr skel active-channels) 0) (> (-> pb skel active-channels) 0)
+                               (string= (-> pr skel root-channel 0 frame-group name) (-> pb skel root-channel 0 frame-group name))
+                               )
+                          )
+             )
+           (smoke-check "the Krimzon Guard's death cloud is the mod's" (zero? (-> *smoke-pair* timer-a)))
+           (smoke-check "the blue guard's death cloud is the mod's too" (zero? (-> *smoke-pair* timer-b)))
+           (smoke-check "a death cloud process for each" (>= (-> *smoke-pair* clouds) 1))
+           (smoke-wait 0.2)
+           (smoke-shot "war-death-cloud")
+           (smoke-wait 2.5)
+           (smoke-rec-stop)
+           )
+         )
+       )
+     )
+    ((3)
+     ;; war-off: with the mod on and the war off, no Krimzon Guard look in the traffic, and a blue
+     ;; guard killed keeps Jak 3's own dissolve (death timer set, no hj2-death-fx)
+     (smoke-go #f "havenj2-start" 25.0)
+     (smoke-audit-reset)
+     (smoke-audit-run 10.0)
+     (smoke-audit-print)
+     (smoke-check "no Krimzon Guard with the war off" (zero? (+ (-> *smoke-audit* kg) (-> *smoke-audit* pilot))))
+     (let ((blue (smoke-nearest HJ2_SIDE_FF SMOKE_KIND_GUARD)))
+       (smoke-check "a blue guard out" blue)
+       (when blue
+         (smoke-step "place and kill")
+         (smoke-rec-start "peace-death")
+         (smoke-place blue 6.0 2.0)
+         (smoke-wait 0.2)
+         (smoke-wait-landed (process->handle blue) (the-as handle #f))
+         (smoke-wait 0.3)
+         (smoke-kill-pair blue (the-as process #f) "blue")
+         (smoke-check "the blue guard keeps Jak 3's dissolve" (> (-> *smoke-pair* timer-a) 0))
+         (smoke-check "no death cloud process" (zero? (-> *smoke-pair* clouds)))
+         (smoke-wait 0.2)
+         (smoke-shot "peace-death")
+         (smoke-wait 2.0)
+         (smoke-rec-stop)
+         )
+       )
+     )
+    ((4)
+     ;; place-soldiers: the Krimzon Guard soldiers of Dead Town play crimson-guard-ag clips and die
+     ;; in the mod's death cloud
+     (smoke-go #t "hj2-ruins-start" 25.0)
+     (smoke-audit-reset)
+     (smoke-audit-run 20.0)
+     (smoke-audit-print)
+     (smoke-check "soldiers seen" (> (-> *smoke-audit* soldier) 0))
+     (smoke-check "every soldier plays crimson-guard-ag clips"
+                  (and (> (-> *smoke-audit* soldier) 0) (= (-> *smoke-audit* soldier) (-> *smoke-audit* soldier-ok)))
+                  )
+     (let ((s (smoke-nearest HJ2_SIDE_KG SMOKE_KIND_SOLDIER)))
+       (when s
+         (smoke-step "place and kill a soldier")
+         (smoke-rec-start "soldier-death")
+         (smoke-place s 6.0 2.0)
+         (smoke-wait 0.2)
+         (smoke-wait-landed (process->handle s) (the-as handle #f))
+         (smoke-wait 0.3)
+         (smoke-kill-pair s (the-as process #f) "soldier")
+         (smoke-check "the soldier's death cloud is the mod's" (zero? (-> *smoke-pair* timer-a)))
+         (smoke-wait 2.5)
+         (smoke-rec-stop)
+         )
+       )
+     )
+    ((5)
+     ;; tour: a screenshot of Jak 2's world at noon in each place of *smoke-tour*, war off (pictures
+     ;; for the mod's README and artifact)
+     (smoke-go #f "havenj2-start" 15.0)
+     (smoke-shot "tour-havenj2-start")
+     (smoke-wait 1.0)
+     (dotimes (i (-> *smoke-tour* length))
+       (smoke-step (-> *smoke-tour* i))
+       (start 'play (get-continue-by-name *game-info* (-> *smoke-tour* i)))
+       (smoke-wait 20.0)
+       (mod-jak2-haven-city-set-hour 12)
+       (smoke-wait 1.0)
+       (format (clear *smoke-rec-name*) "tour-~S" (-> *smoke-tour* i))
+       (smoke-shot *smoke-rec-name*)
+       (smoke-wait 1.0)
+       )
+     (smoke-check "the tour ended" #t)
+     )
+    )
+  (smoke-invulnerable #f)
+  (format 0 "SMOKE DONE~%")
+  (loop
+    (suspend)
+    )
+  )
+
+;; in *pc-pool*, which outlives the warps (start 'play)
+(process-spawn-function process smoke-test-code :name "smoke-test" :from *default-dead-pool* :to *pc-pool* :stack-size #x8000)
