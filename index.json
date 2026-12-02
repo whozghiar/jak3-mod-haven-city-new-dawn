@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0.0",
   "sourceName": "Haven City New Dawn Source",
-  "lastUpdated": "2026-10-09T13:44:36Z",
+  "lastUpdated": "2026-12-02T15:18:41Z",
   "mods": {
     "haven-city-new-dawn": {
       "displayName": "Haven City New Dawn",
@@ -18,6 +18,21 @@
       ],
       "websiteUrl": "https://github.com/whozghiar/jak3-mod-haven-city-new-dawn",
       "versions": [
+        {
+          "version": "1.1.0",
+          "publishedDate": "2026-12-02T15:18:41Z",
+          "supportedGames": [
+            "jak3"
+          ],
+          "assets": {
+            "windows": "https://github.com/whozghiar/jak3-mod-haven-city-new-dawn/releases/download/haven-city-new-dawn-v1.1.0/windows-haven-city-new-dawn-v1.1.0.zip",
+            "linux": "https://github.com/whozghiar/jak3-mod-haven-city-new-dawn/releases/download/haven-city-new-dawn-v1.1.0/linux-haven-city-new-dawn-v1.1.0.zip"
+          },
+          "checksums": {
+            "windows": "e61fd3889c2a8e334962ce4c60fa28cd2129f692d2379c529d01227f5b3816cf",
+            "linux": "3b7d68218116f297a3ba1e50387e82c6ec7f347395958ee477bc712b6627b086"
+          }
+        },
         {
           "version": "1.0.1",
           "publishedDate": "2026-10-09T13:44:36Z",
@@ -56,7 +71,7 @@
   "texturePacks": {
     "haven-city-new-dawn-textures": {
       "displayName": "Haven City: New Dawn Textures",
-      "description": "The texture pack of Haven City: New Dawn: Jak 2's Haven City rebuilt in Jak 3 (signs, fortress walls, guard turrets and bikes, the Hellcat, the Baron's blue logo...).",
+      "description": "The texture pack of Haven City: New Dawn: Jak 2's Haven City rebuilt in Jak 3 (signs, fortress walls, guard turrets and bikes, the Hellcat, the Baron's blue logo...), and the red and blue versions of the turret, transport, guard bike and Hellcat.",
       "authors": [
         "whozghiar"
       ],
@@ -76,15 +91,27 @@
       "thumbnailArtUrl": "https://raw.githubusercontent.com/whozghiar/jak3-mod-haven-city-new-dawn/main/docs/img/mod/mod_cover.png",
       "versions": [
         {
-          "version": "1.0.0",
-          "publishedDate": "2026-10-09T13:44:36Z",
+          "version": "1.1.0",
+          "publishedDate": "2026-12-02T15:18:41Z",
           "supportedGames": [
             "jak3"
           ],
           "assets": {
-            "windows": "https://github.com/whozghiar/jak3-mod-haven-city-new-dawn/releases/download/haven-city-new-dawn-v1.0.1/haven-city-new-dawn-textures-v1.0.0.zip",
-            "linux": "https://github.com/whozghiar/jak3-mod-haven-city-new-dawn/releases/download/haven-city-new-dawn-v1.0.1/haven-city-new-dawn-textures-v1.0.0.zip",
-            "jak3": "https://github.com/whozghiar/jak3-mod-haven-city-new-dawn/releases/download/haven-city-new-dawn-v1.0.1/haven-city-new-dawn-textures-v1.0.0.zip"
+            "windows": "https://github.com/whozghiar/jak3-mod-haven-city-new-dawn/releases/download/haven-city-new-dawn-v1.1.0/haven-city-new-dawn-textures-v1.1.0.zip",
+            "linux": "https://github.com/whozghiar/jak3-mod-haven-city-new-dawn/releases/download/haven-city-new-dawn-v1.1.0/haven-city-new-dawn-textures-v1.1.0.zip",
+            "jak3": "https://github.com/whozghiar/jak3-mod-haven-city-new-dawn/releases/download/haven-city-new-dawn-v1.1.0/haven-city-new-dawn-textures-v1.1.0.zip"
+          }
+        },
+        {
+          "version": "1.0.0",
+          "publishedDate": "2026-12-02T15:18:41Z",
+          "supportedGames": [
+            "jak3"
+          ],
+          "assets": {
+            "windows": "https://github.com/whozghiar/jak3-mod-haven-city-new-dawn/releases/download/haven-city-new-dawn-v1.1.0/haven-city-new-dawn-textures-v1.0.0.zip",
+            "linux": "https://github.com/whozghiar/jak3-mod-haven-city-new-dawn/releases/download/haven-city-new-dawn-v1.1.0/haven-city-new-dawn-textures-v1.0.0.zip",
+            "jak3": "https://github.com/whozghiar/jak3-mod-haven-city-new-dawn/releases/download/haven-city-new-dawn-v1.1.0/haven-city-new-dawn-textures-v1.0.0.zip"
           }
         }
       ]
