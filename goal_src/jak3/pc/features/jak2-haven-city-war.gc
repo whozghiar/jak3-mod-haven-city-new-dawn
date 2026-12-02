@@ -692,30 +692,47 @@ firing clip, when the turret code plays it, is left alone. Returns nothing."
   )
 
 ;; The blue guard's death: its die clip calls the "death-default" effect (merc-death.gc), which
-;; switches its model to the generic renderer while its death timer runs: the mesh is hidden after 4
-;; frames, and each frame one vertex in 10 to 20 launches part 53, a purple spark drifting away for
-;; 1.7 s. The cloud
-;; keeps the body's shape a moment, then blows away. The Krimzon Guard models are custom models
+;; switches its model to the generic renderer while its death timer runs (death-timer-org: 75 /
+;; time-factor, 15 frames at 60 a second): the mesh shows for the first 4 frames
+;; (death-draw-overlap) and is hidden after, and each frame the renderer launches part 53, a purple
+;; spark growing and drifting away for 1.7 s, from one vertex of the mesh in 10 to 20
+;; (death-vertex-skip, foreground-generic-merc-death). The Krimzon Guard models are custom models
 ;; (build-actor), which the generic renderer can't draw: switched to it by the death timer, the game
-;; crashed. Their death timer is cleared as it is set, and their cloud is launched from their joints
-;; instead (hj2-war-death-fx), HJ2_DEATH_SPARKS sparks by each joint a frame, scattered by up to
-;; 30 cm, for 15 frames (shot at the same frames from their start, a red guard's cloud and a blue
-;; one's look alike; 8 frames made it weaker). Part 53 has no texture of its own: merc-death-spawn launches it
-;; with the death texture, as the generic renderer does (a plain launch-particles draws nothing).
+;; crashed, and so did drawing the blue guard's own mesh on them for the dissolve (gk, in the
+;; renderer, at the first death). So a red or yellow guard's death timer is cleared as it is set, and
+;; hj2-war-death-fx rebuilds the dissolve by hand with the same part and the same 4 frames of mesh:
+;; HJ2_DEATH_SPARKS sparks a frame on the body while the mesh shows, each on a bone (between a joint
+;; and its parent) and up to 35 cm off it, where the mesh's vertices are. Shot side by side, a blue
+;; guard's cloud is a white glow for about 10 frames, then spreads as purple sparks: its sparks come
+;; out in those first frames (part 53 turns into the drifting part 56 0.1 to 0.165 s after it is
+;; launched). Sparks launched for all 16 frames of the timer kept the red guard's cloud white
+;; twice as long. Part 53 has no texture of its
+;; own: merc-death-spawn launches it with the death texture, as the generic renderer does (a plain
+;; launch-particles draws nothing).
 (defconstant HJ2_DEATH_PART 53)
-(defconstant HJ2_DEATH_FRAMES 15)
-(defconstant HJ2_DEATH_SPARKS 1)
+(defconstant HJ2_DEATH_OWN_FRAMES 4) ;; frames the mesh shows (death-default's overlap)
+(defconstant HJ2_DEATH_SPARKS 60)   ;; sparks a frame while the mesh shows
 
 (defun hj2-war-death-sparks ((pd process-drawable))
-  "One frame of the Krimzon Guard death cloud: HJ2_DEATH_SPARKS death sparks (part 53, through
-merc-death-spawn) by each joint of pd, scattered by up to 30 cm. Returns nothing."
-  (let ((pos (new 'stack-no-clear 'vector)))
-    (dotimes (i (-> pd node-list length))
+  "One frame of a Krimzon Guard's dissolve: HJ2_DEATH_SPARKS death sparks (part 53, through
+merc-death-spawn), each at a random point of a random bone of pd (between a joint and its parent)
+moved by up to 35 cm. Returns nothing."
+  (let ((pos (new 'stack-no-clear 'vector))
+        (from (new 'stack-no-clear 'vector))
+        (count (-> pd node-list length))
+        )
+    (when (> count 2)
       (dotimes (k HJ2_DEATH_SPARKS)
-        (vector<-cspace! pos (-> pd node-list data i))
-        (+! (-> pos x) (rand-vu-float-range -1228.8 1228.8))
-        (+! (-> pos y) (rand-vu-float-range -1228.8 1228.8))
-        (+! (-> pos z) (rand-vu-float-range -1228.8 1228.8))
+        (let ((cs (-> pd node-list data (rand-vu-int-range 2 (+ count -1)))))
+          (vector<-cspace! pos cs)
+          (when (and (-> cs parent) (nonzero? (-> cs parent)))
+            (vector<-cspace! from (-> cs parent))
+            (vector-lerp! pos from pos (rand-vu))
+            )
+          )
+        (+! (-> pos x) (rand-vu-float-range -1433.6 1433.6))
+        (+! (-> pos y) (rand-vu-float-range -1433.6 1433.6))
+        (+! (-> pos z) (rand-vu-float-range -1433.6 1433.6))
         (merc-death-spawn HJ2_DEATH_PART pos pos)
         )
       )
@@ -724,19 +741,22 @@ merc-death-spawn) by each joint of pd, scattered by up to 30 cm. Returns nothing
   )
 
 (defbehavior hj2-war-death-fx process ((h handle))
-  "Code of the process hj2-war-death-start makes: HJ2_DEATH_FRAMES frames of death sparks from the
-dying model's joints (hj2-war-death-sparks), the model hidden from the fourth on, as the generic
-renderer does the blue guard's; stops early if the model's process is gone. Then exits."
-  (dotimes (frame HJ2_DEATH_FRAMES)
+  "Code of the process hj2-war-death-start makes for a dying Krimzon Guard model: Jak 3's dissolve
+rebuilt by hand, sparks on the body (hj2-war-death-sparks) for HJ2_DEATH_OWN_FRAMES frames while the
+mesh shows, then the mesh hidden, as the generic renderer does a blue guard's. Stops early if the
+model's process is gone. Then exits."
+  (dotimes (frame HJ2_DEATH_OWN_FRAMES)
     (let ((pd (the-as process-drawable (handle->process h))))
-      (when pd
-        (hj2-war-death-sparks pd)
-        (if (>= frame 4)
-            (logior! (-> pd draw status) (draw-control-status no-draw))
-            )
-        )
+      (if pd
+          (hj2-war-death-sparks pd)
+          )
       )
     (suspend)
+    )
+  (let ((pd (the-as process-drawable (handle->process h))))
+    (if pd
+        (logior! (-> pd draw status) (draw-control-status no-draw))
+        )
     )
   (none)
   )
@@ -745,10 +765,9 @@ renderer does the blue guard's; stops early if the model's process is gone. Then
   "Called by the enemy event handler on 'death-start (enemy.gc: the death-default effect just set the
 draw's death timer): for a Krimzon Guard model (a war guard or a soldier of the places), the death
 timer cleared before the frame is drawn (the generic renderer it would switch the model to can't
-draw a custom model) and a small process that gives it its death cloud (hj2-war-death-fx). A blue
-guard of the war (hj2-war-guard?: the war on, Jak 2's world) dies the same way, so both sides die
-alike; a blue guard out of the war keeps Jak 3's own dissolve. Returns nothing."
-  (when (or (hj2-war-kg? this) (hj2-war-guard? this))
+draw a custom model) and a small process that gives it the blue guard's dissolve, rebuilt
+(hj2-war-death-fx). A blue guard keeps Jak 3's own. Returns nothing."
+  (when (hj2-war-kg? this)
     (set! (-> this draw death-timer) (the-as uint 0))
     (process-spawn-function process hj2-war-death-fx (process->handle this) :name "hj2-death-fx" :to *default-pool*)
     )
