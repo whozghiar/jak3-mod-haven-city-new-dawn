@@ -15,7 +15,8 @@
 
 ## Overview
 Jak 2's Krimzon Guard invades Jak 3's Haven City. Red and yellow Krimzon Guards, backed by red
-jetpack guards, fight the Freedom League's blue guards street by street, in the districts you pick.
+jetpack guards, fight the Freedom League's blue guards and blue jetpack guards street by street, in
+the districts you pick.
 
 - **Target Game:** Jak 3
 - **Repository:** [`whozghiar/jak3-mod-praxis-kg-invasion`](https://github.com/whozghiar/jak3-mod-praxis-kg-invasion), created from the modding base [`whozghiar/jak-project`](https://github.com/whozghiar/jak-project)
@@ -25,7 +26,10 @@ jetpack guards, fight the Freedom League's blue guards street by street, in the 
 ## Key Features
 - **Two armies in the streets:** Jak 2's red Krimzon Guards (rifle or grenade launcher) and yellow
   dark guards against the Freedom League, which fight each other on sight.
-- **Red jetpack guards** fly over the conflict zones.
+- **Jetpack guards of both sides** fly over the conflict zones, two red and two blue, and fight
+  each other in the air first.
+- **One way of moving and dying for both sides:** the Krimzon Guards move with the blue guards' own
+  animations, and dissolve in the same purple sparks when they die.
 - **Pick the battlefield:** every district of the city by default, or only the ones you tick
   (port, industrial section, slums, Metal Head city...).
 - **The citizens flee**, the Krimzon Guards shoot at Jak too, and the fights play Jak 2's music of
@@ -35,7 +39,11 @@ jetpack guards, fight the Freedom League's blue guards street by street, in the 
 
 ![A yellow Krimzon Guard](docs/img/mod/invasion-yellow.jpg)
 
-![A red jetpack guard](docs/img/mod/invasion-jetpack.jpg)
+![A blue and a red jetpack guard over the port](docs/img/mod/invasion-jetpacks.jpg)
+
+![A blue and a red jetpack guard flying over the port](docs/img/mod/invasion-jetpacks.gif)
+
+![A Krimzon Guard and a blue guard killed side by side dissolve alike](docs/img/mod/invasion-death.gif)
 
 ## How to Play
 1. Open the Mods menu: **L3 + SELECT**.
@@ -45,6 +53,8 @@ jetpack guards, fight the Freedom League's blue guards street by street, in the 
 4. Walk into Haven City.
 
 The switch is off again at every boot.
+
+![The mod's page of the Mods menu](docs/img/mod/mods-menu.jpg)
 
 ---
 

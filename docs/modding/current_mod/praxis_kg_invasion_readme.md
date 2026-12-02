@@ -11,7 +11,9 @@ With the switch on (Mods menu, L3 + SELECT, **Praxis KG Invasion**), in Jak 3's 
 of the story:
 
 - the faction praxis-kguard (Jak 2's red and yellow Krimzon Guards, and red jetpack guards) fights
-  the Freedom League's blue guards in the conflict zones;
+  the Freedom League's blue guards and blue jetpack guards in the conflict zones;
+- both sides move and die alike: a Krimzon Guard plays the blue guard's clips and dissolves like a
+  blue guard;
 - in a zone the two sides are all there is: no KG robot, spydroid, Metal Head or Wastelander comes
   out; outside the zones the city is Jak 3's;
 - no guard vehicle flies, of either side;
@@ -31,10 +33,11 @@ invasion steps aside until it ends. The switch is off at every boot; nothing cha
 |---|---|
 | `goal_src/jak3/pc/features/praxis-kg-invasion.gc` (GAME) | Switch, zones, models' skeleton groups, looks and sides, every hook Jak 3's code calls, Mods menu entry |
 | `goal_src/jak3/levels/city/war/pki-city.gc` (CWI) | The director: mission check, looks count, hatreds, citizens' panic; started by a wrapper of `traffic-manager-method-16` |
-| `custom_assets/jak3/models/models.jsonc` | The five models' and the fight music's recipe for master-dev's `mod_models` |
+| `custom_assets/jak3/models/models.jsonc` | The six models' and the fight music's recipe for master-dev's `mod_models` |
 | `custom_assets/jak3/models/custom_levels/pki-*.glb` | The models `build-actor` reads |
 | `custom_assets/jak3/models/ctypesa/`, `ctypesc/` | The same meshes, baked into those levels' `.fr3` by `task extract` |
-| `goal_src/jak3/dgos/game.gd`, `cwi.gd`, `ctypesa.gd`, `ctypesc.gd`, `goal_src/jak3/game.gp` | Links the two `.gc` files and the five art groups |
+| `goal_src/jak3/dgos/game.gd`, `cwi.gd`, `ctypesa.gd`, `ctypesc.gd`, `goal_src/jak3/game.gp` | Links the two `.gc` files and the six art groups |
+| `docs/modding/current_mod/praxis-kg-invasion_smoke.gc`, `praxis-kg-invasion_tests.md` | The smoke test scenarios and the test notebook (section 6) |
 
 ## 3. Models
 
@@ -52,11 +55,33 @@ Jak 2's `MUS/DANGER4.MUS`. Checked: the same bytes as the models the mod first k
 | `pki-kg-yellow` | Dark guard armor (yellow), rifle | CTYPESA |
 | `pki-kg-yellow-gl` | Dark guard armor, grenade launcher | CTYPESA |
 | `pki-hover-red` | Jak 2 jetpack guard, its 17 clips, idle, fly-forward and shoot0 first | CTYPESC |
+| `pki-hover-blue` | The same, its `cguardgame-*` images taken from Jak 3's blue guard (`textures_from`, the mod Battlefront's recipe) | CTYPESC |
 
 The primitive lists come from Haven City: New Dawn's level port. A guard's model is chosen when its
 process is made (`pki-guard-skel-name`); a Krimzon Guard then plays the blue guard's clips from
-`crimson-guard-ag` (`pki-guard-clips`), which keeps Jak 3's animation pace. The jetpack guard is a
-`flying-turret` drawn with `pki-hover-red` for one turret process in two (odd pid).
+`crimson-guard-ag` (`pki-guard-clips`), which keeps Jak 3's animation pace, the clip already on its
+channels at birth swapped too, so that not even its first frames play the model's own clip.
+
+A jetpack guard is a `flying-turret` drawn with `pki-hover-red` or `pki-hover-blue`: the first four
+processes of the turrets' pool (`PKI_JETPACKS`), two of each side (`pki-pick-look`); the others stay
+stock turrets, which only go out outside the zones. Its idle and forward-flight clips loop at 0.25
+clip frame a 60th of a second (`PKI_HOVER_RATE`: the rip's 15 frames a second; 0.5 played them twice
+too fast, the mod Battlefront's measure). A red one registers as the faction praxis-kguard, a blue one
+as a rifle guard (type 4), so that each side's guards seek out the other side's jetpacks only. The
+jetpack guards hate the other side's jetpacks most (0.9, `pki-hover-hatred`), then its guards (0.5).
+Jak 3's flying turret only targets what is below it (`kg-squad-member-method-219`): `pki-hover-sees?`
+lets a jetpack guard also target the other side's jetpack above it, within the same 60 m across and
+15 m up or down (without it, of two jetpacks at the same height only the higher one aimed at the
+other: the mod Haven City: New Dawn's test).
+
+### Death
+
+A blue guard's death (`death-default`) switches its model to the generic renderer for a dissolve: the
+mesh shows 4 frames, then part 53 sparks drift from its vertices. The generic renderer can't draw a
+build-actor model (the game crashed), so a Krimzon Guard's death timer is cleared as it is set
+(`pki-death-start`, on `'death-start`) and `pki-death-fx` rebuilds the dissolve: 60 sparks a frame on
+its bones for the 4 frames the mesh shows, then the mesh hidden. Frame by frame it matches a blue
+guard's (the mod Haven City: New Dawn's comparison); a blue guard keeps Jak 3's own.
 
 ## 4. Zones
 
@@ -86,11 +111,11 @@ like the stock code while the invasion is off.
 | File | Hook | Purpose |
 |---|---|---|
 | `levels/city/traffic/citizen/guard.gc` | `pki-guard-skel-name`, `pki-guard-clips`, `pki-guard-type`, `pki-attacker-type`, `pki-guard-flags`, `pki-guard-activated` | Look, clips, weapon (no tazer), attack-controller type 13, yellow = dark guard, enemy mask |
-| `levels/city/protect/flying-turret.gc` | `pki-turret-skel-name`, `pki-unit-scale`, `pki-attacker-type`, `pki-hover-animate`, `pki-hover-nozzle!` | The jetpack guard on the turret code |
-| `levels/city/common/kg-squad-member.gc` | `pki-hover-hatred` | The jetpack guard's targets: blue guards and Jak |
+| `levels/city/protect/flying-turret.gc` | `pki-turret-skel-name`, `pki-unit-scale`, `pki-attacker-type`, `pki-hover-animate`, `pki-hover-nozzle!`, `pki-hover-sees?` | The jetpack guards on the turret code, and their sight of an enemy jetpack above them |
+| `levels/city/common/kg-squad-member.gc` | `pki-hover-hatred` | The jetpack guards' targets: the other side's jetpacks first, then its guards; Jak for a red one |
 | `levels/city/common/guard-rifle.gc`, `guard-grenade.gc`, `guard-states.gc` | `pki-melee-ok?`, `pki-reload-speed`, `pki-reload-break-ok?` | Rifle butt for Jak only, faster reload, no same-frame state loop |
 | `levels/city/traffic/citizen/citizen.gc` | `pki-shuffle-rate` | Shuffle steps at the pace of the ground covered |
-| `engine/ai/enemy.gc` | `pki-death-start` | Death cloud of a custom model (the generic renderer can't draw it) |
+| `engine/ai/enemy.gc` | `pki-death-start` | The blue guard's dissolve rebuilt for a custom model (the generic renderer can't draw it) |
 | `levels/city/traffic/traffic-manager.gc`, `traffic-engine.gc` | `pki-want-count`, `pki-spawn-ok?`, `pki-get-from-inactive` (`pki-wake-ok?`) | Pools, types allowed in a zone, which sleeping unit goes out where |
 | `levels/wascity/cty-faction.gc` | `pki-permission`, `pki-fight-music` | Spawn permissions in a zone, fight music |
 | `levels/wascity/traffic-util.gc` | `pki-cell-dist` | Guards woken from further away and kept off screen longer |
@@ -99,6 +124,10 @@ The faction praxis-kguard is attack-controller target type 13, free in Jak 3's t
 `pki-hatred-set!` (`pki-city.gc`) adds its three hatred entries.
 
 ## 6. Tests
+
+The smoke tests are in [`praxis-kg-invasion_tests.md`](praxis-kg-invasion_tests.md) (scenarios in
+[`praxis-kg-invasion_smoke.gc`](praxis-kg-invasion_smoke.gc)); the mod's showcase, with their GIFs
+and screenshots, is its Claude artifact, https://claude.ai/artifact/9Zq2KiZdh5ZhsXY5cjS29H. The first runs, before the notebook:
 
 Run on 2026-11-04 with a debug boot, the save of slot 1, Jak invulnerable, every zone on: 80 s in
 the port, then 50 s in the industrial section, a count every 10 s.
