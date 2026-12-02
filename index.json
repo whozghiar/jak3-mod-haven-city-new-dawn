@@ -1,0 +1,40 @@
+{
+  "schemaVersion": "1.0.0",
+  "sourceName": "Praxis KG Invasion Source",
+  "lastUpdated": "2026-12-02T15:23:57Z",
+  "mods": {
+    "praxis-kg-invasion": {
+      "displayName": "Praxis KG Invasion",
+      "description": "Jak 2's Krimzon Guard invades Jak 3's Haven City and fights the Freedom League street by street.",
+      "authors": [
+        "whozghiar"
+      ],
+      "tags": [
+        "gameplay",
+        "custom-engine"
+      ],
+      "supportedGames": [
+        "jak3"
+      ],
+      "websiteUrl": "https://github.com/whozghiar/jak3-mod-praxis-kg-invasion",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "publishedDate": "2026-12-02T15:23:57Z",
+          "supportedGames": [
+            "jak3"
+          ],
+          "assets": {
+            "windows": "https://github.com/whozghiar/jak3-mod-praxis-kg-invasion/releases/download/praxis-kg-invasion-v1.0.0/windows-praxis-kg-invasion-v1.0.0.zip",
+            "linux": "https://github.com/whozghiar/jak3-mod-praxis-kg-invasion/releases/download/praxis-kg-invasion-v1.0.0/linux-praxis-kg-invasion-v1.0.0.zip"
+          },
+          "checksums": {
+            "windows": "4ef3b5b7075af26f083dceb8357118bb23f621340a746db83fa15eaea0213083",
+            "linux": "b65b34307b22c5c232425d457283243a0eaa072210c49bfdf5411c9d50948fc8"
+          }
+        }
+      ]
+    }
+  },
+  "texturePacks": {}
+}
