@@ -11,9 +11,10 @@
 
   A Mods menu switch (*mod-praxis-kg-invasion*, off at every boot): in Jak 3's city, at any point of
   the story, the faction praxis-kguard (Jak 2's red and yellow Krimzon Guards, and red jetpack
-  guards) fights the Freedom League's blue guards in the conflict zones chosen in the menu (every
-  district of the city by default: *mod-praxis-kg-invasion-zones*). In a zone the two sides are all
-  there is (no KG robot, Metal Head or Wastelander comes out), elsewhere Jak 3's city is as it is.
+  guards) fights the Freedom League's blue guards and blue jetpack guards in the conflict zones
+  chosen in the menu (every district of the city by default: *mod-praxis-kg-invasion-zones*). In a
+  zone the two sides are all there is (no KG robot, Metal Head or Wastelander comes out), elsewhere
+  Jak 3's city is as it is.
   No ship flies, of either side. While the two sides fight near Jak, the city plays Jak 2's music of
   the fight against Baron Praxis (Jak 2's DANGER4.MUS, copied from the player's disc as
   custom_assets/jak3/music/PKIDANG4.MUS: 'pkidang4) instead of Jak 3's fight music (fight1). A Jak 3 mission in the
@@ -22,9 +23,9 @@
   How: the guards and jetpack guards are Jak 3's own traffic units (`crimson-guard`, and
   `flying-turret` for the jetpacks), drawn with Jak 2's models (build-actor, made from the player's
   discs by task modding-models, custom_assets/jak3/models/models.jsonc: pki-kg-red, pki-kg-red-gl,
-  pki-kg-yellow, pki-kg-yellow-gl, pki-hover-red). Marked lines ("og:praxis-kg-invasion") in Jak 3's guard,
-  flying turret, traffic and faction code call the functions below, each of which gives back the
-  stock answer while the invasion is off. Jak 3's faction manager and traffic hold the zones through
+  pki-kg-yellow, pki-kg-yellow-gl, pki-hover-red, pki-hover-blue). Marked lines
+  ("og:praxis-kg-invasion") in Jak 3's guard, flying turret, traffic and faction code call the
+  functions below, each of which gives back the stock answer while the invasion is off. Jak 3's faction manager and traffic hold the zones through
   three hooks: pki-permission (a zone's spawn permissions), pki-spawn-ok? (which traffic types come
   out in a zone) and pki-wake-ok? (which of the pools' units, of which side, goes out on a street).
   The city part (counts, hatreds, panic) is levels/city/war/pki-city.gc, linked with the traffic in
@@ -220,13 +221,23 @@ invasion on, follows at once. Returns nothing."
               )
 
 ;; Jak 2's jetpack guard, on the code of Jak 3's Krimzon Guard flying turret: models.jsonc puts the
-;; three clips that code plays first (2 idle, 3 hover = fly-forward, 4 fire = shoot0).
+;; three clips that code plays first (2 idle, 3 hover = fly-forward, 4 fire = shoot0). Red as
+;; ripped; blue with the Jak 3 blue guard's cguardgame-* images (the mod Battlefront's recipe).
 (def-art-elt pki-hover-red-ag pki-hover-red-lod0-jg 0)
 (def-art-elt pki-hover-red-ag pki-hover-red-lod0-mg 1)
 (def-art-elt pki-hover-red-ag pki-hover-red-idle-ja 2)
+(def-art-elt pki-hover-blue-ag pki-hover-blue-lod0-jg 0)
+(def-art-elt pki-hover-blue-ag pki-hover-blue-lod0-mg 1)
+(def-art-elt pki-hover-blue-ag pki-hover-blue-idle-ja 2)
 
 (defskelgroup skel-pki-hover-red pki-hover-red pki-hover-red-lod0-jg pki-hover-red-idle-ja
               ((pki-hover-red-lod0-mg (meters 999999)))
+              :bounds (static-spherem 0 0 0 4)
+              :origin-joint-index 3
+              )
+
+(defskelgroup skel-pki-hover-blue pki-hover-blue pki-hover-blue-lod0-jg pki-hover-blue-idle-ja
+              ((pki-hover-blue-lod0-mg (meters 999999)))
               :bounds (static-spherem 0 0 0 4)
               :origin-joint-index 3
               )
@@ -235,6 +246,11 @@ invasion on, follows at once. Returns nothing."
 (defconstant PKI_HOVER_IDLE 2)
 (defconstant PKI_HOVER_FLY_FORWARD 3)
 (defconstant PKI_HOVER_SHOOT 4)
+
+;; Pace of the jetpack guards' clips, in clip frames per 60th of a second: the rip's frames are 15 a
+;; second (game.gp build-actor :framerate 15.0), stored at one frame per 60th; at 0.5 their hover
+;; loop ran twice too fast (the mod Battlefront's BF_HOVER_RATE, seen in game there).
+(defconstant PKI_HOVER_RATE 0.25)
 
 ;; Looks ////////////////////////////////////////////////////////////////////////////////////////
 ;;
@@ -250,7 +266,11 @@ invasion on, follows at once. Returns nothing."
 (defconstant PKI_LOOK_YELLOW 3)     ;; Krimzon Guard dark guard, rifle
 (defconstant PKI_LOOK_YELLOW_GL 4)  ;; Krimzon Guard dark guard, grenade launcher / tazer
 (defconstant PKI_LOOK_JET_RED 5)    ;; Krimzon Guard jetpack guard
-(defconstant PKI_LOOK_COUNT 6)
+(defconstant PKI_LOOK_JET_BLUE 6)   ;; Freedom League jetpack guard
+(defconstant PKI_LOOK_COUNT 7)
+
+;; jetpack guards in the flying turrets' pool: two of each side (the mod Haven City: New Dawn's cap)
+(defconstant PKI_JETPACKS 4)
 
 ;; the sides
 (defconstant PKI_SIDE_NONE -1)
@@ -266,20 +286,21 @@ invasion on, follows at once. Returns nothing."
 
 ;; Live units of each look, and each look's share of its pool. The guards' pool (traffic type guard-a,
 ;; PKI_GUARDS) is half Freedom League, half Krimzon Guard, of which a third are yellow dark guards;
-;; the jetpack guard's share only counts it (pki-turret-skel-name picks it by pid).
-(define *pki-looks* (new 'static 'array int32 6 0 0 0 0 0 0))
-(define *pki-look-share* (new 'static 'array int32 6 10 4 3 2 1 2))
+;; the jetpack guards (the first PKI_JETPACKS of the flying turrets' pool: pki-turret-skel-name)
+;; half red, half blue.
+(define *pki-looks* (new 'static 'array int32 7 0 0 0 0 0 0 0))
+(define *pki-look-share* (new 'static 'array int32 7 10 4 3 2 1 2 2))
 
 ;; the joint geometry (the model's skeleton, named <art group>-lod0) of each look, and its skeleton
 ;; group. A look is told by its skeleton, not its art group: a Krimzon Guard plays the blue guard's
 ;; clips, from crimson-guard-ag (pki-guard-clips).
 (define *pki-look-art* (new 'static 'boxed-array :type string
   "crimson-guard-lod0" "pki-kg-red-lod0" "pki-kg-red-gl-lod0" "pki-kg-yellow-lod0" "pki-kg-yellow-gl-lod0"
-  "pki-hover-red-lod0"
+  "pki-hover-red-lod0" "pki-hover-blue-lod0"
   ))
 (define *pki-look-skel* (new 'static 'boxed-array :type string
   "skel-crimson-guard" "skel-pki-kg-red" "skel-pki-kg-red-gl" "skel-pki-kg-yellow" "skel-pki-kg-yellow-gl"
-  "skel-pki-hover-red"
+  "skel-pki-hover-red" "skel-pki-hover-blue"
   ))
 
 (defun pki-art-name ((proc process))
@@ -309,10 +330,10 @@ citizen...). No side effects."
   )
 
 (defun pki-guard-side ((proc process))
-  "The side of a unit: PKI_SIDE_FF for a Freedom League guard, PKI_SIDE_KG for a Krimzon Guard (red,
-yellow, red jetpack), PKI_SIDE_NONE for anything else. No side effects."
+  "The side of a unit: PKI_SIDE_FF for a Freedom League guard (blue, blue jetpack), PKI_SIDE_KG for a
+Krimzon Guard (red, yellow, red jetpack), PKI_SIDE_NONE for anything else. No side effects."
   (case (pki-look proc)
-    ((PKI_LOOK_BLUE) PKI_SIDE_FF)
+    ((PKI_LOOK_BLUE PKI_LOOK_JET_BLUE) PKI_SIDE_FF)
     ((PKI_LOOK_RED PKI_LOOK_RED_GL PKI_LOOK_YELLOW PKI_LOOK_YELLOW_GL PKI_LOOK_JET_RED) PKI_SIDE_KG)
     (else PKI_SIDE_NONE)
     )
@@ -344,8 +365,11 @@ look, so the switch tells it from a guard at peace). No side effects."
   )
 
 (defun pki-hover? ((proc process))
-  "#t for a jetpack guard (a flying-turret drawn with the jetpack guard model). No side effects."
-  (= (pki-look proc) PKI_LOOK_JET_RED)
+  "#t for a jetpack guard, red or blue (a flying-turret drawn with a jetpack guard model). No side
+effects."
+  (let ((look (pki-look proc)))
+    (or (= look PKI_LOOK_JET_RED) (= look PKI_LOOK_JET_BLUE))
+    )
   )
 
 (defun pki-reset-looks! ()
@@ -402,6 +426,7 @@ stack). No side effects."
                 ((PKI_LOOK_YELLOW) skel-pki-kg-yellow)
                 ((PKI_LOOK_YELLOW_GL) skel-pki-kg-yellow-gl)
                 ((PKI_LOOK_JET_RED) skel-pki-hover-red)
+                ((PKI_LOOK_JET_BLUE) skel-pki-hover-blue)
                 (else (the-as skeleton-group #f))
                 )
               )
@@ -453,11 +478,15 @@ during the invasion the look furthest below its share (blue, red, yellow; pki-pi
 
 (defun pki-turret-skel-name ((this process-drawable))
   "Skeleton group of a new flying-turret process (flying-turret.gc init-enemy!): \"skel-flying-turret\",
-or during the invasion, for one process in two (odd pid), a red jetpack guard: the conflict zones
-get the jetpack guards, the rest of the city keeps its turrets (pki-wake-ok?). The stock turret when
-the jetpack model isn't in the level."
-  (if (and (pki-on?) (logtest? (-> this pid) 1) (pki-look-has-art? (-> this level) PKI_LOOK_JET_RED))
-      (-> *pki-look-skel* PKI_LOOK_JET_RED)
+or during the invasion, while the pool holds fewer than PKI_JETPACKS jetpack guards, a jetpack
+guard, red or blue, the one furthest below its share (pki-pick-look: two of each side): the conflict
+zones get the jetpack guards, the rest of the city keeps its turrets (pki-wake-ok?). The stock
+turret when the red jetpack model isn't in the level."
+  (if (and (pki-on?)
+           (< (+ (-> *pki-looks* PKI_LOOK_JET_RED) (-> *pki-looks* PKI_LOOK_JET_BLUE)) PKI_JETPACKS)
+           (pki-look-has-art? (-> this level) PKI_LOOK_JET_RED)
+           )
+      (-> *pki-look-skel* (pki-pick-look this PKI_LOOK_JET_RED PKI_LOOK_JET_BLUE))
       "skel-flying-turret"
       )
   )
@@ -472,7 +501,11 @@ own meshes stay. The blue guard's clips run at the blue guard's pace, where the 
 process only gets when its model has an effect-name lump (effect-control's new), and the Krimzon
 Guard models (build-actor) have none: without it they made no step or gun sound and skipped the
 blue guard's death effect (death-default), vanishing at once. It gets one, made like
-effect-control's new does. Returns nothing. Side effects: the draw-control's art-group, the
+effect-control's new does. The clip initialize-skeleton already put on a channel (its own model's
+idle) is swapped for the blue guard's clip of the same index (the models' clips are in
+crimson-guard-ag's order), so that not even the first frames play a Krimzon Guard model's own clip
+(the mod Haven City: New Dawn's fix: 1 sample in 1760 was on the model's own clip before it).
+Returns nothing. Side effects: the draw-control's art-group, the active channels' clips, the
 skeleton's effect-control (process heap)."
   (when (and (pki-kg? this) (-> this level))
     (let ((ag (load-to-heap-by-name (-> this level art-group) "crimson-guard" 'test global 0)))
@@ -480,6 +513,17 @@ skeleton's effect-control (process heap)."
                  (= (-> ag type) art-group)
                  (= (-> (the-as art-joint-geo (-> ag data 0)) length) (-> this draw jgeo length))
                  )
+        (let ((own (-> this draw art-group)))
+          (dotimes (i (-> this skel active-channels))
+            (let ((fg (-> this skel root-channel i frame-group)))
+              (dotimes (k (min (-> own length) (-> ag length)))
+                (if (and (nonzero? fg) (= (-> own data k) fg) (= (-> ag data k type) art-joint-anim))
+                    (set! (-> this skel root-channel i frame-group) (the-as art-joint-anim (-> ag data k)))
+                    )
+                )
+              )
+            )
+          )
         (set! (-> this draw art-group) ag)
         (when (not (-> this skel effect))
           (let ((ec (the-as effect-control ((method-of-type object new) 'process effect-control (the-as int (-> effect-control size))))))
@@ -570,9 +614,15 @@ jetpack guard at its own size (1.0)."
 
 (defun pki-attacker-type ((proc process) (stock int))
   "City attack-controller type (city-target-type) a unit registers with (guard.gc, flying-turret.gc):
-a Krimzon Guard or a red jetpack guard as the faction praxis-kguard (PKI_TARGET_PRAXIS); the
-invasion's hatreds (pki-hatred-set!) send each side against the other. Stock otherwise."
-  (if (pki-kg? proc) PKI_TARGET_PRAXIS stock)
+a Krimzon Guard or a red jetpack guard as the faction praxis-kguard (PKI_TARGET_PRAXIS), a blue
+jetpack guard as a rifle guard (4: the Freedom League's guards leave it alone, the Krimzon Guards
+seek it out); the invasion's hatreds (pki-hatred-set!) send each side against the other. Stock
+otherwise (the mod Haven City: New Dawn's rule)."
+  (cond
+    ((pki-kg? proc) PKI_TARGET_PRAXIS)
+    ((= (pki-look proc) PKI_LOOK_JET_BLUE) 4)
+    (else stock)
+    )
   )
 
 (defun pki-guard-flags ((this process) (flags uint) (dark uint))
@@ -608,21 +658,48 @@ alternates the sides (pki-wake-ok?). Returns nothing."
 
 (defun pki-hover-hatred ((this process) (other process))
   "How much a jetpack guard hates other (kg-squad-member.gc enemy->hatred-val, which otherwise hates
-every process with the guard mask, red guards included): a Freedom League guard 0.5, a Krimzon
-Guard -1 (never), Jak 0.3; anything else -1. No side effects."
-  (let ((theirs (pki-guard-side other)))
+every process with the guard mask, red guards included): a jetpack guard of the other side 0.9
+(the jetpack guards fight each other in the air first: at 0.5 they aimed at one in 1 sample in 25,
+the mod Haven City: New Dawn's measure), a guard of the other side 0.5, one of its own side -1
+(never); Jak 0.3 for a red jetpack guard, -1 for a blue one; a Krimzon Guard robot (a stock flying
+turret near a zone) 0.5 for a blue one; anything else -1. No side effects."
+  (let ((mine (pki-guard-side this))
+        (theirs (pki-guard-side other))
+        )
     (cond
-      ((>= theirs 0) (if (= theirs PKI_SIDE_KG) -1.0 0.5))
-      ((= (-> other type) target) 0.3)
+      ((and (>= theirs 0) (= theirs mine)) -1.0)
+      ((and (>= theirs 0) (pki-hover? other)) 0.9)
+      ((>= theirs 0) 0.5)
+      ((= (-> other type) target) (if (= mine PKI_SIDE_KG) 0.3 -1.0))
+      ((logtest? (process-mask kg-robot) (-> other mask)) (if (= mine PKI_SIDE_FF) 0.5 -1.0))
       (else -1.0)
       )
     )
   )
 
+(defun pki-hover-sees? ((this process) (other process))
+  "Called by flying-turret kg-squad-member-method-219 (flying-turret.gc), which lets a flying turret
+target only what is below it, within 60 m across and 15 m up or down: a jetpack guard of the
+invasion also targets a jetpack guard of the other side above it, in the same box. Without it, of two
+jetpack guards at about the same height only the higher one aimed at the other (the mod Haven City:
+New Dawn's test). #f for anything else, which keeps the stock test. No side effects."
+  (and (pki-hover? this)
+       (pki-hover? other)
+       (!= (pki-guard-side this) (pki-guard-side other))
+       (let ((a (-> (the-as process-drawable this) root trans))
+             (b (-> (the-as process-drawable other) root trans))
+             )
+         (and (< (vector-vector-xz-distance a b) (meters 60))
+              (< (fabs (- (-> a y) (-> b y))) (meters 15))
+              )
+         )
+       )
+  )
+
 (defun pki-hover-animate ((this process-drawable) (speed float))
   "Called by flying-turret enemy-common-post (flying-turret.gc): a jetpack guard loops its idle or
-forward-flight clip by its speed (units per second); the turret code only holds its idle pose. The
-firing clip, when the turret code plays it, is left alone. Returns nothing."
+forward-flight clip by its speed (units per second) at PKI_HOVER_RATE; the turret code only holds
+its idle pose. The firing clip, when the turret code plays it, is left alone. Returns nothing."
   (when (and (pki-hover? this) (nonzero? (-> this skel)) (> (-> this skel active-channels) 0))
     (let ((chan (-> this skel root-channel 0))
           (fire (the-as art-joint-anim (-> this draw art-group data PKI_HOVER_SHOOT)))
@@ -640,7 +717,7 @@ firing clip, when the turret code plays it, is left alone. Returns nothing."
             (set! (-> chan frame-num) 0.0)
             )
           (let ((last (the float (+ (-> want frames num-frames) -1))))
-            (set! (-> chan frame-num) (+ (-> chan frame-num) (* 0.5 (-> this clock time-adjust-ratio))))
+            (set! (-> chan frame-num) (+ (-> chan frame-num) (* PKI_HOVER_RATE (-> this clock time-adjust-ratio))))
             (if (>= (-> chan frame-num) last)
                 (set! (-> chan frame-num) 0.0)
                 )
@@ -653,27 +730,47 @@ firing clip, when the turret code plays it, is left alone. Returns nothing."
   )
 
 ;; The blue guard's death: its die clip calls the "death-default" effect (merc-death.gc), which
-;; switches its model to the generic renderer while its death timer runs: the mesh is hidden after 4
-;; frames, and each frame one vertex in 10 to 20 launches part 53, a purple spark drifting away for
-;; 1.7 s. The Krimzon Guard models are custom models (build-actor), which the generic renderer can't
-;; draw: switched to it by the death timer, the game crashed. Their death timer is cleared as it is
-;; set, and their cloud is launched from their joints instead (pki-death-fx), PKI_DEATH_SPARKS
-;; sparks by each joint a frame, scattered by up to 30 cm, for 15 frames. Part 53 has no texture of
-;; its own: merc-death-spawn launches it with the death texture, as the generic renderer does.
+;; switches its model to the generic renderer while its death timer runs (death-timer-org: 75 /
+;; time-factor, 15 frames at 60 a second): the mesh shows for the first 4 frames
+;; (death-draw-overlap) and is hidden after, and each frame the renderer launches part 53, a purple
+;; spark growing and drifting away for 1.7 s, from one vertex of the mesh in 10 to 20
+;; (death-vertex-skip, foreground-generic-merc-death). The Krimzon Guard models are custom models
+;; (build-actor), which the generic renderer can't draw: switched to it by the death timer, the game
+;; crashed, and so did drawing the blue guard's own mesh on them for the dissolve (the mod Haven City:
+;; New Dawn, in the renderer, at the first death). So a red or yellow guard's death timer is cleared
+;; as it is set, and pki-death-fx rebuilds the blue guard's dissolve by hand with the same part and
+;; the same 4 frames of mesh: PKI_DEATH_SPARKS sparks a frame on the body while the mesh shows, each
+;; on a bone (between a joint and its parent) and up to 35 cm off it, where the mesh's vertices are.
+;; A blue guard's cloud is a white glow for about 10 frames, then spreads as purple sparks: its
+;; sparks come out in those first frames (part 53 turns into the drifting part 56 0.1 to 0.165 s
+;; after it is launched); sparks launched for all the timer's frames kept the red guard's cloud white
+;; twice as long (New Dawn's frame-by-frame comparison, 2026-12-02). Part 53 has no texture of its
+;; own: merc-death-spawn launches it with the death texture, as the generic renderer does (a plain
+;; launch-particles draws nothing).
 (defconstant PKI_DEATH_PART 53)
-(defconstant PKI_DEATH_FRAMES 15)
-(defconstant PKI_DEATH_SPARKS 1)
+(defconstant PKI_DEATH_OWN_FRAMES 4) ;; frames the mesh shows (death-default's overlap)
+(defconstant PKI_DEATH_SPARKS 60)    ;; sparks a frame while the mesh shows
 
 (defun pki-death-sparks ((pd process-drawable))
-  "One frame of the Krimzon Guard death cloud: PKI_DEATH_SPARKS death sparks (part 53, through
-merc-death-spawn) by each joint of pd, scattered by up to 30 cm. Returns nothing."
-  (let ((pos (new 'stack-no-clear 'vector)))
-    (dotimes (i (-> pd node-list length))
+  "One frame of a Krimzon Guard's dissolve: PKI_DEATH_SPARKS death sparks (part 53, through
+merc-death-spawn), each at a random point of a random bone of pd (between a joint and its parent)
+moved by up to 35 cm. Returns nothing."
+  (let ((pos (new 'stack-no-clear 'vector))
+        (from (new 'stack-no-clear 'vector))
+        (count (-> pd node-list length))
+        )
+    (when (> count 2)
       (dotimes (k PKI_DEATH_SPARKS)
-        (vector<-cspace! pos (-> pd node-list data i))
-        (+! (-> pos x) (rand-vu-float-range -1228.8 1228.8))
-        (+! (-> pos y) (rand-vu-float-range -1228.8 1228.8))
-        (+! (-> pos z) (rand-vu-float-range -1228.8 1228.8))
+        (let ((cs (-> pd node-list data (rand-vu-int-range 2 (+ count -1)))))
+          (vector<-cspace! pos cs)
+          (when (and (-> cs parent) (nonzero? (-> cs parent)))
+            (vector<-cspace! from (-> cs parent))
+            (vector-lerp! pos from pos (rand-vu))
+            )
+          )
+        (+! (-> pos x) (rand-vu-float-range -1433.6 1433.6))
+        (+! (-> pos y) (rand-vu-float-range -1433.6 1433.6))
+        (+! (-> pos z) (rand-vu-float-range -1433.6 1433.6))
         (merc-death-spawn PKI_DEATH_PART pos pos)
         )
       )
@@ -682,19 +779,22 @@ merc-death-spawn) by each joint of pd, scattered by up to 30 cm. Returns nothing
   )
 
 (defbehavior pki-death-fx process ((h handle))
-  "Code of the process pki-death-start makes: PKI_DEATH_FRAMES frames of death sparks from the dying
-model's joints (pki-death-sparks), the model hidden from the fourth on, as the generic renderer does
-the blue guard's; stops early if the model's process is gone. Then exits."
-  (dotimes (frame PKI_DEATH_FRAMES)
+  "Code of the process pki-death-start makes for a dying Krimzon Guard model: the blue guard's
+dissolve rebuilt by hand, sparks on the body (pki-death-sparks) for PKI_DEATH_OWN_FRAMES frames while
+the mesh shows, then the mesh hidden, as the generic renderer does a blue guard's. Stops early if the
+model's process is gone. Then exits."
+  (dotimes (frame PKI_DEATH_OWN_FRAMES)
     (let ((pd (the-as process-drawable (handle->process h))))
-      (when pd
-        (pki-death-sparks pd)
-        (if (>= frame 4)
-            (logior! (-> pd draw status) (draw-control-status no-draw))
-            )
-        )
+      (if pd
+          (pki-death-sparks pd)
+          )
       )
     (suspend)
+    )
+  (let ((pd (the-as process-drawable (handle->process h))))
+    (if pd
+        (logior! (-> pd draw status) (draw-control-status no-draw))
+        )
     )
   (none)
   )
@@ -703,7 +803,8 @@ the blue guard's; stops early if the model's process is gone. Then exits."
   "Called by the enemy event handler on 'death-start (enemy.gc: the death-default effect just set the
 draw's death timer): for a Krimzon Guard model, the death timer cleared before the frame is drawn
 (the generic renderer it would switch the model to can't draw a custom model) and a small process
-that gives it the blue guard's death cloud (pki-death-fx). Returns nothing."
+that gives it the blue guard's dissolve, rebuilt (pki-death-fx). A blue guard keeps Jak 3's own.
+Returns nothing."
   (when (pki-kg? this)
     (set! (-> this draw death-timer) (the-as uint 0))
     (process-spawn-function process pki-death-fx (process->handle this) :name "pki-death-fx" :to *default-pool*)
@@ -752,10 +853,11 @@ camera turns. No side effects."
   )
 
 ;; The invasion's pools in Jak 3's city: the guards' (half Freedom League, half Krimzon Guard,
-;; *pki-look-share*) and the flying turrets' (half red jetpack guards). Outside the conflict zones
-;; only the Freedom League's guards and the stock turrets go out (pki-wake-ok?).
+;; *pki-look-share*) and the flying turrets' (PKI_JETPACKS jetpack guards, the others stock turrets,
+;; as many as before the blue jetpack guards came). Outside the conflict zones only the Freedom
+;; League's guards and the stock turrets go out (pki-wake-ok?).
 (defconstant PKI_GUARDS 20)
-(defconstant PKI_TURRETS 4)
+(defconstant PKI_TURRETS 6)
 
 (defun pki-want-count ((kind int) (stock int))
   "How many units of traffic type kind the city keeps (traffic-manager.gc traffic-manager-method-22,

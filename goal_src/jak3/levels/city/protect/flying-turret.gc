@@ -11,6 +11,7 @@
 (define-extern pki-attacker-type (function process int int))
 (define-extern pki-hover-animate (function process-drawable float none))
 (define-extern pki-hover-nozzle! (function process-drawable vector vector int symbol))
+(define-extern pki-hover-sees? (function process process symbol))
 
 ;; DECOMP BEGINS
 
@@ -345,7 +346,9 @@
 
 (defmethod kg-squad-member-method-219 ((this flying-turret) (arg0 process-focusable))
   (let ((s4-0 (get-trans arg0 0)))
-    (or (and (< (vector-vector-xz-distance-squared (-> this root trans) s4-0) (square 245760.0))
+    ;; og:praxis-kg-invasion added: a jetpack guard of the invasion also sees the other side's above it
+    (or (pki-hover-sees? this arg0)
+        (and (< (vector-vector-xz-distance-squared (-> this root trans) s4-0) (square 245760.0))
              (< (fabs (- (-> s4-0 y) (-> this root trans y))) 61440.0)
              (< (-> s4-0 y) (-> this root trans y))
              )

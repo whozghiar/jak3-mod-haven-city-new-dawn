@@ -99,6 +99,7 @@
 (hash-table-set! *file-entry-map* "pki-kg-yellow-ag.go" #f)
 (hash-table-set! *file-entry-map* "pki-kg-yellow-gl-ag.go" #f)
 (hash-table-set! *file-entry-map* "pki-hover-red-ag.go" #f)
+(hash-table-set! *file-entry-map* "pki-hover-blue-ag.go" #f)
 
 (cgo-file "game.gd" '("$OUT/obj/gcommon.o" "$OUT/obj/gstate.o" "$OUT/obj/gstring.o" "$OUT/obj/gkernel.o"))
 
@@ -445,6 +446,7 @@
 (build-actor "pki-kg-yellow" :framerate 15.0 :joint-channel 8)
 (build-actor "pki-kg-yellow-gl" :framerate 15.0 :joint-channel 8)
 (build-actor "pki-hover-red" :framerate 15.0)
+(build-actor "pki-hover-blue" :framerate 15.0)
 
 ;; og:praxis-kg-invasion added: the invasion's fight music, Jak 2's fight against Baron Praxis
 ;; (Jak 2's DANGER4.MUS, drill-baron.gc's 'danger4), copied from the player's Jak 2 disc as

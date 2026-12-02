@@ -44,7 +44,7 @@
       "skeleton": "jak3/ctypesa/crimson-guard-lod0.glb",
       "padding": 2
     },
-    // Jak 2's jetpack guard as ripped (34 joints, its 17 clips), drawn on the stock flying-turret
+    // Jak 2's jetpack guard as ripped (34 joints, its 17 clips; red), drawn on the stock flying-turret
     // code: the three clips that code plays sit at its indices (2 idle, 3 hover = fly-forward, 4
     // fire = shoot0).
     "pki-hover-red": {
@@ -54,6 +54,18 @@
                 "knocked0-recover", "knocked1", "knocked1-recover", "death-right", "death-left",
                 "death-left-fall", "death-right-fall", "death-instant", "death-land", "explode-idle"],
       "clip_prefix": "crimson-guard-hover-"
+    },
+    // The Freedom League's jetpack guard: the same, its cguardgame-* images taken from Jak 3's blue
+    // guard (the mod Battlefront's bf-hover-blue recipe)
+    "pki-hover-blue": {
+      "level": "ctypesc",
+      "mesh": "jak2/forresca/crimson-guard-hover-lod0.glb",
+      "clips": ["idle", "fly-forward", "shoot0", "fly-right", "fly-left", "fly-back", "knocked0",
+                "knocked0-recover", "knocked1", "knocked1-recover", "death-right", "death-left",
+                "death-left-fall", "death-right-fall", "death-instant", "death-land", "explode-idle"],
+      "clip_prefix": "crimson-guard-hover-",
+      "textures_from": "jak3/ctypesa/crimson-guard-lod0.glb",
+      "texture_prefix": "cguardgame-"
     }
   },
   "files": {
