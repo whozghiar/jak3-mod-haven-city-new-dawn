@@ -36,7 +36,7 @@ Freedom League.
 - **A living city:** citizens, guards and vehicles, Jak 2's Hellcats and guard bikes, Jak 2's alert.
 - **War mode:** Jak 2's Krimzon Guards against Jak 3's Freedom League, in Jak 2's city and the
   places around it. Both sides move and die alike: the red and yellow guards play the blue guards'
-  animations, and a guard of either side dissolves in the same purple cloud.
+  animations and die like them, in Jak 3's purple cloud.
 
 ![Krimzon Guards and Freedom League guards fighting in Jak 2's slums](docs/img/mod/war-fight.gif)
 - **Jak 2's sound:** its music, ambiences and voices.

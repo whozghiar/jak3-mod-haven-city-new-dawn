@@ -156,7 +156,7 @@ The hooks the war mode and the color variants add:
 | `levels/city/common/guard-rifle.gc`, `guard-grenade.gc`, `guard-states.gc` | `hj2-war-melee-ok?` | No rifle butt during the war unless Jak is the guard's target |
 | `levels/city/common/guard-grenade.gc` (`grenade-throw-post-reloading`) | `hj2-war-reload-break-ok?` | A grenade guard breaks off its reload for Jak only ([5.4](#54-the-rifle-butt)) |
 | `levels/city/traffic/citizen/guard.gc` (`crimson-guard-method-270`) | `hj2-war-guard-type` | The off-screen weapon change compares the weapon the guard would really get ([5.3](#53-weapons)) |
-| `engine/ai/enemy.gc` (`'death-start`) | `hj2-war-death-start` | The war's purple death cloud, the same for both sides |
+| `engine/ai/enemy.gc` (`'death-start`) | `hj2-war-death-start` | A Krimzon Guard dissolves as a blue guard does (Jak 3's cloud, rebuilt) |
 | `levels/wascity/traffic-util.gc` | `hj2-war-cell-dist` | Units spawn further out during the war |
 | `levels/city/traffic/traffic-engine.gc` | (a test, no call) | No pedestrian spawned when its navigation mesh isn't loaded |
 
@@ -319,43 +319,50 @@ allocate nav-mesh` in the log) and the game crashed.
 
 ### 5.6 Death: the purple cloud
 
-During the war both sides die the same way: the same death clip (the blue guard's, [5.2](#52-looks-and-sides))
-and the same purple cloud, the mod's (`hj2-war-death-start`, `hj2-war-death-fx`). Out of the war
-a blue guard keeps Jak 3's own dissolve.
+A Krimzon Guard dies exactly like a blue guard: the same death clip (the blue guard's,
+[5.2](#52-looks-and-sides)), the same fall, and Jak 3's dissolve, the blue guard's purple cloud.
+The blue guards keep Jak 3's own death, war on or off.
 
-Jak 3's own cloud comes from the `death-default` effect that a guard's death clip carries. The red
-and yellow guards first fell and stayed. Three causes, found one after the other:
+Jak 3's dissolve is the `death-default` effect that a guard's death clip carries. It switches the
+model to the game's generic renderer for 16 frames: the mesh shows for the first 4 and is hidden
+after, and the renderer launches a purple spark (part 53) from one vertex in 10 to 20 of the mesh.
+A spark is a white glow at first, and after 0.1 to 0.165 s turns into a smaller one that drifts
+away: the cloud is white for about 10 frames, then spreads as purple sparks.
+
+The red and yellow guards first fell and stayed. Four causes, found one after the other:
 
 1. **No effect control.** A `build-actor` model has none, so its clips' effects never ran. The mod
    makes one when the guard is created (`hj2-war-guard-clips`).
-2. **A crash.** `death-default` then switched the model to the game's generic renderer, which
-   can't draw a custom model: the game crashed. The mod cancels that switch and draws the cloud
-   itself, sparks rising from the guard's joints for 15 frames (`hj2-war-death-fx`).
+2. **A crash.** `death-default` then switched the model to the generic renderer, which can't draw a
+   custom model: the game crashed. Drawing the blue guard's own mesh on the Krimzon Guard for the
+   dissolve (same skeleton) crashed too, in the renderer, at the first death of the war. So
+   `hj2-war-death-start` cancels the switch, and `hj2-war-death-fx` rebuilds the dissolve by hand:
+   for the 4 frames the mesh shows, 60 sparks a frame, each on a bone of the guard (between a joint
+   and its parent) and up to 35 cm off it, where the mesh's vertices are; then the mesh is hidden.
 3. **Invisible sparks.** The spark particle has no texture of its own; the game adds it only when
    launching through `merc-death-spawn`. Launched any other way, nothing showed.
+4. **The soldiers of the places** (`hj2-kg-soldier`, a `nav-enemy`): a guard's death clip doesn't
+   run `death-default` itself, it sends the guard `'event-death`, and the guard's own event handler
+   runs the effect. A `nav-enemy` ignores that event. The soldier now handles it like Jak 3's guard
+   does (`jak2-haven-city-kg.gc`).
 
 The code and the evidence are in the wiki,
 [4.35](../../../.agents/skills/goal-lisp/wiki/jak3.md#435-build-actor-models-their-effects-the-death-cloud-another-mesh-at-runtime).
 
-![A Krimzon Guard's death cloud](../../img/mod/war-kg-death.jpg)
+How the rebuilt cloud was matched (test `war-death`): a Krimzon Guard and a blue guard brought next
+to Jak, the other guards near him removed, and killed in the same frame. Both play `crimson-guard-die`;
+the blue guard's death timer runs (Jak 3's dissolve), the Krimzon Guard's is cleared and its death
+process runs. Shot from each one's own start, at the same frames (the Krimzon Guard on top, the blue
+guard below): the same glow, the same white cloud, the same burst of sparks at the same frame.
+Sparks launched for all 16 frames of the timer kept the red cloud white twice as long; 100, then
+50, sparks a frame made it whiter than the blue one.
 
-The Krimzon Guards of the places around the city (`hj2-kg-soldier`, a `nav-enemy`) had a fourth
-cause: a guard's death clip doesn't run `death-default` itself, it sends the guard `'event-death`,
-and the guard's own event handler runs the effect. A `nav-enemy` ignores that event. The soldier
-now handles it like Jak 3's guard does (`jak2-haven-city-kg.gc`).
+![A Krimzon Guard's death (top) and a blue guard's (bottom), from each one's start, at the same frames](../../img/mod/war-death-compare.jpg)
 
-![A Krimzon Guard of Dead Town dissolving](../../img/mod/place-soldier-death.jpg)
+![A blue guard (left) and a Krimzon Guard (right) dying in the war](../../img/mod/war-death-alike.gif)
 
-The blue guards of the war take the same cloud: `hj2-war-death-start` runs for a Krimzon Guard
-model, and for any guard of the war (`hj2-war-guard?`: the war on, in Jak 2's world). Out of the
-war, and in Jak 3's city, a blue guard still dissolves as Jak 3 has it.
-
-Checked side by side (test `war-death`): a blue guard (left) and a Krimzon Guard (right) brought
-next to Jak and killed in the same frame play the same death clip, and both clouds are the mod's
-(the death timer cleared, a cloud process for each). With the war off (test `war-off`), a blue
-guard killed the same way keeps Jak 3's dissolve: its death timer runs, no cloud process.
-
-![A blue guard (left) and a Krimzon Guard (right) killed in the same frame](../../img/mod/war-death-alike.gif)
+With the war off (test `war-off`), a blue guard killed the same way keeps Jak 3's dissolve: its
+death timer runs, no death process of the mod.
 
 ### 5.7 Voice lines
 
