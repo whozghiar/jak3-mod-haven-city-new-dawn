@@ -5,7 +5,10 @@ Lisp: the ideas the mod relies on, why each change was made, and how to make the
 yourself (a color variant, a new hook). How each other feature works (the city, its loading, the
 places, the traffic, the sound, the tools) is in
 [`haven_city_new_dawn_reference.md`](haven_city_new_dawn_reference.md). Players only need the root
-[`README.md`](../../../README.md).
+[`README.md`](../../../README.md). The mod's artifact, the README's features shown with GIFs and
+screenshots from the smoke tests, is <https://claude.ai/artifact/5peELRx1Fe35Vt8Ys91aLu>: a change
+to the mod updates it in the same work. The in-game tests are in
+[`haven_city_new_dawn_tests.md`](haven_city_new_dawn_tests.md).
 
 **Contents**
 
@@ -153,7 +156,7 @@ The hooks the war mode and the color variants add:
 | `levels/city/common/guard-rifle.gc`, `guard-grenade.gc`, `guard-states.gc` | `hj2-war-melee-ok?` | No rifle butt during the war unless Jak is the guard's target |
 | `levels/city/common/guard-grenade.gc` (`grenade-throw-post-reloading`) | `hj2-war-reload-break-ok?` | A grenade guard breaks off its reload for Jak only ([5.4](#54-the-rifle-butt)) |
 | `levels/city/traffic/citizen/guard.gc` (`crimson-guard-method-270`) | `hj2-war-guard-type` | The off-screen weapon change compares the weapon the guard would really get ([5.3](#53-weapons)) |
-| `engine/ai/enemy.gc` (`'death-start`) | `hj2-war-death-start` | A Krimzon Guard's purple death cloud |
+| `engine/ai/enemy.gc` (`'death-start`) | `hj2-war-death-start` | The war's purple death cloud, the same for both sides |
 | `levels/wascity/traffic-util.gc` | `hj2-war-cell-dist` | Units spawn further out during the war |
 | `levels/city/traffic/traffic-engine.gc` | (a test, no call) | No pedestrian spawned when its navigation mesh isn't loaded |
 
@@ -226,8 +229,20 @@ During the war, each new guard takes the look that is furthest below its share i
 blue, 4 red rifles, 3 red grenade launchers, 2 yellow rifles, 1 yellow launcher, out of 20. In
 proportion, so that the first guards made alternate the sides: counted in guards missing, the
 blue look came first six times, and the traffic wakes a pool's first guards first. A red or yellow
-guard is drawn with Jak 2's model but plays the blue guard's clips, so it walks, shoots and dies
-exactly like one.
+guard is drawn with Jak 2's model but plays the blue guard's clips (`crimson-guard-ag`, Jak 3's),
+so it walks, shoots and dies exactly like one. This holds for every Krimzon Guard of the mod: on
+foot in the traffic, out of a transport, piloting a red Hellcat or bike, and the soldiers of the
+places (`hj2-war-guard-clips`, called by each of them once its skeleton is set up). From the first
+frame too: the clip the skeleton's setup puts on a channel, the model's own idle, is swapped for
+the blue guard's clip of the same index.
+
+Measured in game (tests `war-clips` and `place-soldiers`, [the test notebook](haven_city_new_dawn_tests.md)),
+every unit sampled 4 times a second: in 60 s of war in the slums, 1,726 samples of Krimzon Guards on
+foot and 39 of Krimzon Guard pilots, all on Jak 3's guard clips, the same 19 clips the blue guards
+played (walk, run, shoot kneeling, grenade throw and reload, knocked down, getting up...); in Dead
+Town, 1,920 samples of soldiers, all on Jak 3's guard clips.
+
+![Krimzon Guards and blue guards fighting in the slums](../../img/mod/war-fight.gif)
 
 Who fights whom comes from Jak 3's **attack controller**, a table of hatreds between kinds of
 units. The Krimzon Guards (and the red jetpack guards) are the faction praxis-kguard: they register
@@ -304,8 +319,12 @@ allocate nav-mesh` in the log) and the game crashed.
 
 ### 5.6 Death: the purple cloud
 
-A blue guard that dies dissolves in a purple cloud: its death clip carries Jak 3's `death-default`
-effect. The red and yellow guards fell and stayed. Three causes, found one after the other:
+During the war both sides die the same way: the same death clip (the blue guard's, [5.2](#52-looks-and-sides))
+and the same purple cloud, the mod's (`hj2-war-death-start`, `hj2-war-death-fx`). Out of the war
+a blue guard keeps Jak 3's own dissolve.
+
+Jak 3's own cloud comes from the `death-default` effect that a guard's death clip carries. The red
+and yellow guards first fell and stayed. Three causes, found one after the other:
 
 1. **No effect control.** A `build-actor` model has none, so its clips' effects never ran. The mod
    makes one when the guard is created (`hj2-war-guard-clips`).
@@ -327,11 +346,16 @@ now handles it like Jak 3's guard does (`jak2-haven-city-kg.gc`).
 
 ![A Krimzon Guard of Dead Town dissolving](../../img/mod/place-soldier-death.jpg)
 
-Checked side by side: a Krimzon Guard (top) and a blue guard (bottom) killed in front of Jak, shot
-2, 8, 16 and 30 frames after their cloud starts. Both play the same death clip at the same pace,
-and the cloud starts at the same clip frame (frame 81 and 84 after the kill in one test).
+The blue guards of the war take the same cloud: `hj2-war-death-start` runs for a Krimzon Guard
+model, and for any guard of the war (`hj2-war-guard?`: the war on, in Jak 2's world). Out of the
+war, and in Jak 3's city, a blue guard still dissolves as Jak 3 has it.
 
-![A Krimzon Guard's death (top) and a blue guard's (bottom), at the same frames](../../img/mod/war-death-compare.jpg)
+Checked side by side (test `war-death`): a blue guard (left) and a Krimzon Guard (right) brought
+next to Jak and killed in the same frame play the same death clip, and both clouds are the mod's
+(the death timer cleared, a cloud process for each). With the war off (test `war-off`), a blue
+guard killed the same way keeps Jak 3's dissolve: its death timer runs, no cloud process.
+
+![A blue guard (left) and a Krimzon Guard (right) killed in the same frame](../../img/mod/war-death-alike.gif)
 
 ### 5.7 Voice lines
 
@@ -603,6 +627,13 @@ task boot-game                # debug boot; task boot-game-retail for the launch
 
 After switching to this mod from another one in the same clone, force the first build with
 `(make-group "iso" :force #t)`: the shared `out/` folders can hold the other mod's files.
+
+**Kept tests.** The war's animations and deaths (both sides, the places' soldiers, the war off)
+and a screenshot tour of Jak 2's world are scenarios of
+[`haven_city_new_dawn_smoke.gc`](haven_city_new_dawn_smoke.gc), run one at a time with
+`scripts/modding/smoke_test.py`; [the test notebook](haven_city_new_dawn_tests.md) gives the
+commands and each test's last result. Installing a scenario changes GAME, so the compile after it
+rebuilds about 1,250 targets (1 to 3 minutes).
 
 **How the war mode and the color variants were tested.** A temporary GAME file (never committed) starts a process at
 boot that switches the mod and the war on, warps Jak, moves models in front of the camera, counts
