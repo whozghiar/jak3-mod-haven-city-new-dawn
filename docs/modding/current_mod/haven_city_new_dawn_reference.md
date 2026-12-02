@@ -543,8 +543,8 @@ Three traps:
 
 ### 11.1 Mods menu
 
-L3 + SELECT, Mods, Haven City: New Dawn. Every entry but "Mod enabled" and "Weather" is greyed out
-while the mod is off.
+L3 + SELECT, Mods, Haven City: New Dawn. Every entry but "Mod enabled" and "Time of day (Jak 2's
+levels)" is greyed out while the mod is off.
 
 | Entry | Does |
 |---|---|

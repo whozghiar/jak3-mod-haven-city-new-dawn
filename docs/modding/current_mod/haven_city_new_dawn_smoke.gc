@@ -631,6 +631,45 @@ continue point of the mod and wait settle seconds for its levels and traffic."
   ))
 
 ;; ----------------------------------------------------------------------------
+;; The Mods menu (scenario 6)
+;; ----------------------------------------------------------------------------
+
+(defbehavior smoke-menu-shots process ()
+  "Open the Mods menu (the process mods-menu-update would spawn), go into the mod's page and take
+smoke-mods-menu, then into its warps and take smoke-menu-warps; close the menu. Prints a FAIL when
+the mod's page isn't in the menu."
+  (mods-menu-spawn!)
+  (smoke-wait 0.5)
+  (mods-menu-open!)
+  (smoke-wait 1.0)
+  (let ((menu (the-as popup-menu (ppointer->process *mods-popup-menu*)))
+        (idx -1)
+        )
+    (dotimes (i (-> *mods-menu-items* length))
+      (if (string= (-> *mods-menu-items* i label) "Haven City: New Dawn")
+          (set! idx i)
+          )
+      )
+    (smoke-check "the mod's page is in the Mods menu" (and menu (>= idx 0)))
+    (when (and menu (>= idx 0))
+      (set! (-> menu menu-states 0 entry-index) idx)
+      (confirm! menu)
+      (smoke-wait 1.0)
+      (smoke-shot "mods-menu")
+      (smoke-wait 1.0)
+      ;; the warps: the page's third entry
+      (move-down! menu 2)
+      (confirm! menu)
+      (smoke-wait 1.0)
+      (smoke-shot "menu-warps")
+      (smoke-wait 1.0)
+      )
+    )
+  (mods-menu-close!)
+  (none)
+  )
+
+;; ----------------------------------------------------------------------------
 ;; The scenarios
 ;; ----------------------------------------------------------------------------
 
@@ -781,6 +820,13 @@ continue point of the mod and wait settle seconds for its levels and traffic."
        (smoke-wait 1.0)
        )
      (smoke-check "the tour ended" #t)
+     )
+    ((6)
+     ;; menu: the mod's page of the Mods menu and its warps, mod on, war off, where save slot 1 is
+     (mod-jak2-haven-city-set-enabled #t)
+     (mod-jak2-haven-city-set-war #f)
+     (smoke-wait 3.0)
+     (smoke-menu-shots)
      )
     )
   (smoke-invulnerable #f)

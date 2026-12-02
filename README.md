@@ -60,6 +60,8 @@ Freedom League.
 
 The war and the warps are greyed out while the mod is off.
 
+![The mod's page of the Mods menu](docs/img/mod/mods-menu.jpg)
+
 ## Download & Play via OpenGOAL Launcher (Players)
 
 Install Jak 2 and Jak 3 in the OpenGOAL Launcher first, each from your own ISO. While the launcher
