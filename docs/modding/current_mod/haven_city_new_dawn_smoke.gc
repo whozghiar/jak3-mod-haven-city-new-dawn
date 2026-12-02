@@ -365,6 +365,35 @@ nearest to Jak."
   (-> *smoke-pick* proc)
   )
 
+;; the two units smoke-clear-others leaves alone
+(define *smoke-keep-a* (the-as process #f))
+(define *smoke-keep-b* (the-as process #f))
+
+(defun smoke-clear-one ((p process-tree))
+  "iterate-process-tree callback: a guard or jetpack guard of the war within 40 m of Jak, but the two
+kept ones, removed at once ('die-fast: hidden, no death), for a calm scene."
+  (let ((pp (the-as process p)))
+    (when (and (type? p process-drawable)
+               (>= (hj2-war-look pp) 0)
+               (!= pp *smoke-keep-a*)
+               (!= pp *smoke-keep-b*)
+               (< (vector-vector-distance (-> (the-as process-drawable p) root trans) (-> *target* control trans)) (meters 40))
+               )
+      (send-event pp 'die-fast)
+      )
+    )
+  #f
+  )
+
+(defun smoke-clear-others ((a process) (b process))
+  "Remove every guard and jetpack guard of the war within 40 m of Jak but a and b (smoke-clear-one):
+their shots and grenades hid the deaths compared."
+  (set! *smoke-keep-a* a)
+  (set! *smoke-keep-b* b)
+  (iterate-process-tree *active-pool* (the-as (function object object) smoke-clear-one) *kernel-context*)
+  (none)
+  )
+
 ;; hj2-death-fx processes counted by smoke-count-fx-one
 (define *smoke-fx-count* 0)
 
@@ -389,7 +418,9 @@ its right, at Jak's height. Returns dst."
   (let ((fwd (new 'stack-no-clear 'vector))
         (right (new 'stack-no-clear 'vector))
         )
-    (vector-copy! fwd (-> *math-camera* inv-camera-rot fvec))
+    ;; the camera's view, flattened: from the camera to Jak (the rotation's fvec put the units beside
+    ;; Jak, not ahead)
+    (vector-! fwd (-> *target* control trans) (-> *math-camera* trans))
     (set! (-> fwd y) 0.0)
     (vector-normalize! fwd 1.0)
     (set-vector! right (-> fwd z) 0.0 (- (-> fwd x)) 1.0)
@@ -437,10 +468,42 @@ non-zero for Jak 3's own dissolve)."
   )
 
 (deftype smoke-pair-result (structure)
-  ((timer-a  int32)
-   (timer-b  int32)
-   (clouds   int32)
+  ((timer-a    int32)
+   (timer-b    int32)
+   (clouds     int32)
+   (clouds-a   int32)
+   (clouds-b   int32)
+   (dissolve-a int32)
+   (dissolve-b int32)
+   (mesh-back  int32)
+   (clip-a     string)
+   (clip-b     string)
+   (rec-a      int32)
+   (rec-b      int32)
    )
+  )
+
+(defun smoke-clip-name ((h handle))
+  "Name of the clip on the first animation channel of the unit h names, \"none\" without one."
+  (let ((pd (the-as process-drawable (handle->process h))))
+    (if (and pd (> (-> pd skel active-channels) 0) (nonzero? (-> pd skel root-channel 0 frame-group))
+             (= (-> pd skel root-channel 0 frame-group type) art-joint-anim)
+             )
+        (-> pd skel root-channel 0 frame-group name)
+        "none"
+        )
+    )
+  )
+
+(defun smoke-dissolving? ((h handle))
+  "#t while the unit h names is drawn with the blue guard's mesh (crimson-guard-lod0) and a death
+timer runs: Jak 3's own dissolve (the generic renderer's death sparks) on that mesh."
+  (let ((pd (the-as process-drawable (handle->process h))))
+    (the-as symbol (and pd (-> pd draw mgeo) (nonzero? (-> pd draw death-timer))
+                        (string= (-> pd draw mgeo name) "crimson-guard-lod0")
+                        )
+            )
+    )
   )
 
 (define *smoke-pair* (new 'static 'smoke-pair-result))
@@ -458,27 +521,61 @@ cloud processes alive then (a cloud lasts 15 frames: the two may start further a
         (fb 0)
         (t0 (-> *display* real-clock frame-counter))
         )
+    (set! (-> *smoke-pair* dissolve-a) 0)
+    (set! (-> *smoke-pair* dissolve-b) 0)
+    (set! (-> *smoke-pair* clip-a) "none")
+    (set! (-> *smoke-pair* clip-b) "none")
     (if a (send-event a 'instant-death))
     (if b (send-event b 'instant-death))
     (while (and (or (and a (< ta 0)) (and b (< tb 0)))
                 (< (- (-> *display* real-clock frame-counter) t0) (seconds 5))
                 )
       (smoke-frame)
+      (if (smoke-dissolving? ha) (set! (-> *smoke-pair* dissolve-a) 1))
+      (if (smoke-dissolving? hb) (set! (-> *smoke-pair* dissolve-b) 1))
       (when (and a (< ta 0))
         (set! ta (smoke-dying-timer ha))
-        (if (>= ta 0) (set! fa (smoke-count-fx)))
+        (when (>= ta 0)
+          (set! fa (smoke-count-fx))
+          (set! (-> *smoke-pair* rec-a) *smoke-rec-n*)
+          (set! (-> *smoke-pair* clip-a) (smoke-clip-name ha))
+          )
         )
       (when (and b (< tb 0))
         (set! tb (smoke-dying-timer hb))
-        (if (>= tb 0) (set! fb (smoke-count-fx)))
+        (when (>= tb 0)
+          (set! fb (smoke-count-fx))
+          (set! (-> *smoke-pair* rec-b) *smoke-rec-n*)
+          (set! (-> *smoke-pair* clip-b) (smoke-clip-name hb))
+          )
         )
       )
+    ;; 40 more frames: is Jak 3's dissolve seen on each (for a Krimzon Guard, from its fifth frame of
+    ;; death on the blue guard's mesh), and is a's model drawn with its own mesh again after?
+    (dotimes (i 40)
+      (if (smoke-dissolving? ha) (set! (-> *smoke-pair* dissolve-a) 1))
+      (if (smoke-dissolving? hb) (set! (-> *smoke-pair* dissolve-b) 1))
+      (smoke-frame)
+      )
+    (let ((pa (the-as process-drawable (handle->process ha))))
+      (set! (-> *smoke-pair* mesh-back)
+            (if (or (not pa) (not (string= (-> pa draw mgeo name) "crimson-guard-lod0"))) 1 0)
+            )
+      (if pa (format 0 "SMOKE ~S a's mesh after ~S~%" tag (-> pa draw mgeo name)))
+      )
+    ;; the recorded frame (smoke-rec-<clip>-<1000 + n>) each death started at, for a side by side
+    (format 0 "SMOKE ~S death starts at recorded frames ~D ~D~%" tag (-> *smoke-pair* rec-a) (-> *smoke-pair* rec-b))
+    (format 0 "SMOKE ~S dissolve seen ~D ~D clips at death ~S ~S~%" tag (-> *smoke-pair* dissolve-a) (-> *smoke-pair* dissolve-b)
+            (-> *smoke-pair* clip-a) (-> *smoke-pair* clip-b)
+            )
     (format 0 "SMOKE ~S death timers ~D ~D clouds ~D ~D after ~D ms~%" tag ta tb fa fb
             (/ (* 10 (- (-> *display* real-clock frame-counter) t0)) 3)
             )
     (set! (-> *smoke-pair* timer-a) ta)
     (set! (-> *smoke-pair* timer-b) tb)
     (set! (-> *smoke-pair* clouds) (if b (min fa fb) fa))
+    (set! (-> *smoke-pair* clouds-a) fa)
+    (set! (-> *smoke-pair* clouds-b) fb)
     )
   (none)
   )
@@ -573,9 +670,10 @@ continue point of the mod and wait settle seconds for its levels and traffic."
      (smoke-wait 1.0)
      )
     ((2)
-     ;; war-death: a Krimzon Guard and a blue guard placed side by side in front of Jak and killed in
-     ;; the same frame die alike: the same death clip, the mod's death cloud for both (death timer
-     ;; cleared, one hj2-death-fx each), both hidden once the cloud took over
+     ;; war-death: a Krimzon Guard and a blue guard brought next to Jak and killed in the same frame
+     ;; die alike: the same death clip; the blue guard keeps Jak 3's dissolve (generic renderer, its
+     ;; death timer running), the Krimzon Guard gets it rebuilt by hand (timer cleared, a death
+     ;; process): the GIF shows the two side by side
      (smoke-go #t "havenj2-start" 25.0)
      (let ((red (smoke-nearest HJ2_SIDE_KG SMOKE_KIND_GUARD))
            (blue (smoke-nearest HJ2_SIDE_FF SMOKE_KIND_GUARD))
@@ -587,29 +685,26 @@ continue point of the mod and wait settle seconds for its levels and traffic."
                )
            (smoke-step "place and kill")
            (smoke-rec-start "death")
-           (smoke-place red 6.0 -2.5)
-           (smoke-place blue 6.0 2.5)
+           (smoke-place red 5.0 -3.0)
+           (smoke-place blue 5.0 3.0)
            (smoke-wait 0.2)
            (smoke-wait-landed hr hb)
+           (smoke-clear-others (handle->process hr) (handle->process hb))
            (smoke-wait 0.3)
            (smoke-kill-pair (handle->process hr) (handle->process hb) "red-blue")
-           (smoke-wait 0.1)
-           (let ((pr (the-as process-drawable (handle->process hr)))
-                 (pb (the-as process-drawable (handle->process hb)))
-                 )
-             (smoke-check "same death clip"
-                          (and pr pb (> (-> pr skel active-channels) 0) (> (-> pb skel active-channels) 0)
-                               (string= (-> pr skel root-channel 0 frame-group name) (-> pb skel root-channel 0 frame-group name))
-                               )
-                          )
-             )
-           (smoke-check "the Krimzon Guard's death cloud is the mod's" (zero? (-> *smoke-pair* timer-a)))
-           (smoke-check "the blue guard's death cloud is the mod's too" (zero? (-> *smoke-pair* timer-b)))
-           (smoke-check "a death cloud process for each" (>= (-> *smoke-pair* clouds) 1))
+           (smoke-check "same death clip at each one's death"
+                        (string= (-> *smoke-pair* clip-a) (-> *smoke-pair* clip-b))
+                        )
+           (smoke-check "the Krimzon Guard dissolves by hand (timer cleared, a death process)"
+                        (and (zero? (-> *smoke-pair* timer-a)) (>= (-> *smoke-pair* clouds-a) 1))
+                        )
+           (smoke-check "the blue guard keeps Jak 3's own dissolve" (> (-> *smoke-pair* timer-b) 0))
+           (smoke-check "Jak 3's dissolve seen on the blue guard" (= (-> *smoke-pair* dissolve-b) 1))
            (smoke-wait 0.2)
            (smoke-shot "war-death-cloud")
            (smoke-wait 2.5)
            (smoke-rec-stop)
+
            )
          )
        )
@@ -661,7 +756,9 @@ continue point of the mod and wait settle seconds for its levels and traffic."
          (smoke-wait-landed (process->handle s) (the-as handle #f))
          (smoke-wait 0.3)
          (smoke-kill-pair s (the-as process #f) "soldier")
-         (smoke-check "the soldier's death cloud is the mod's" (zero? (-> *smoke-pair* timer-a)))
+         (smoke-check "the soldier dissolves by hand (timer cleared, a death process)"
+                      (and (zero? (-> *smoke-pair* timer-a)) (>= (-> *smoke-pair* clouds-a) 1))
+                      )
          (smoke-wait 2.5)
          (smoke-rec-stop)
          )
