@@ -38,6 +38,7 @@ invasion steps aside until it ends. The switch is off at every boot; nothing cha
 | `custom_assets/jak3/models/ctypesa/`, `ctypesc/` | The same meshes, baked into those levels' `.fr3` by `task extract` |
 | `goal_src/jak3/dgos/game.gd`, `cwi.gd`, `ctypesa.gd`, `ctypesc.gd`, `goal_src/jak3/game.gp` | Links the two `.gc` files and the six art groups |
 | `docs/modding/current_mod/praxis-kg-invasion_smoke.gc`, `praxis-kg-invasion_tests.md` | The smoke test scenarios and the test notebook (section 6) |
+| `docs/img/mod/mod_cover_opengoal.png`, `mod_cover_youtube.png` | The mod's two covers (AGENTS.md rule 9): the launcher's card in 4:5, the YouTube thumbnail and the launcher's mod page in 16:9. Both are a crop of `invasion-jetpacks.jpg` with the title in Ottselesque |
 
 ## 3. Models
 

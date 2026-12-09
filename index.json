@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0.0",
   "sourceName": "Praxis KG Invasion Source",
-  "lastUpdated": "2026-12-02T15:23:57Z",
+  "lastUpdated": "2026-12-09T01:20:18Z",
   "mods": {
     "praxis-kg-invasion": {
       "displayName": "Praxis KG Invasion",
@@ -33,7 +33,9 @@
             "linux": "b65b34307b22c5c232425d457283243a0eaa072210c49bfdf5411c9d50948fc8"
           }
         }
-      ]
+      ],
+      "coverArtUrl": "https://raw.githubusercontent.com/whozghiar/jak3-mod-praxis-kg-invasion/main/docs/img/mod/mod_cover_youtube.png",
+      "thumbnailArtUrl": "https://raw.githubusercontent.com/whozghiar/jak3-mod-praxis-kg-invasion/main/docs/img/mod/mod_cover_opengoal.png"
     }
   },
   "texturePacks": {}
