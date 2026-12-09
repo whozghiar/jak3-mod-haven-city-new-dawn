@@ -636,7 +636,7 @@ from their own Jak 2 and Jak 3:
 |---|---|
 | The mod's GOAL code, the level port, the manifest | Every level file of `custom_assets/jak3/levels/hj2-*/` and `havenj2/` |
 | Torn's voice lines for the speakers, the user's own recordings, and their encoder: `custom_assets/jak3/ports/jak2-haven-city/voices/` | Every model `.glb` of `custom_assets/jak3/models/custom_levels/hj2-*` (the variants included) |
-| These screenshots (`docs/img/mod/`) | The particles, sounds, music and voice lines taken from Jak 2 |
+| These screenshots and the mod's two covers, `mod_cover_opengoal.png` (4:5) and `mod_cover_youtube.png` (16:9) (`docs/img/mod/`) | The particles, sounds, music and voice lines taken from Jak 2 |
 | The script that makes a texture pack of the variants (`make_texture_pack.py`, [6.4](#64-the-variants-textures-in-a-texture-pack)) | The variants' textures (`texture_packs/variants/`) |
 | The mod's texture pack as a zip (`texture_packs/`) | The extracted games (`iso_data/`, `decompiler_out/`, `out/`) |
 
