@@ -12,6 +12,10 @@
 (define-extern hj2-war-guard-activated (function process none))
 (define-extern hj2-war-guard-clips (function process-drawable none))
 (define-extern hj2-war-guard-type (function process int int))
+;; MOD haven-city-breath-of-peace -- alert toggle (GAME, haven-city-breath-of-peace-menu.gc), read in
+;; damage-enemy-from-attack! below.
+(define-extern *mod-haven-city-breath-of-peace-alert* symbol)
+(define-extern mod-haven-city-breath-of-peace-city? (function symbol))
 
 ;; DECOMP BEGINS
 
@@ -2044,6 +2048,11 @@
     (let ((v1-4 (handle->process (-> this incoming attacker-handle))))
       (when v1-4
         (when (= (-> v1-4 type) target)
+          ;; MOD haven-city-breath-of-peace -- Jak 2: any attack on a guard raises the city alert to 1
+          ;; (in Jak 3's city alone: New Dawn's Jak 2 city links this file too and has its own alert)
+          (if (and *mod-haven-city-breath-of-peace-alert* (mod-haven-city-breath-of-peace-city?))
+              (citizen-method-210 this 1 v1-4)
+              )
           (when (time-elapsed? (-> this last-player-attack-time) (seconds 0.5))
             (+! (-> this player-attack-count) 1)
             (set-time! (-> this last-player-attack-time))

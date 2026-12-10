@@ -321,7 +321,8 @@
       // vehicle, and Jak 2's Freedom League Hellcats (their guard pilots are crimson-guard-ag)
       "traffic": {
         "code_from": "goal_src/jak3/dgos/cwi.gd",
-        "skip": ["ctyport-obs", "ctywide-obs", "ctywide-part", "ctywide-scenes", "ctywide-tasks", "krimson-wall", "mhcity-obs", "mhcity-obs2", "mhcity-part", "traffic-height-map", "trail", "trail-graph"],
+        // haven-city-breath-of-peace: that mode is for Jak 3's city alone (its Hellcat class too)
+        "skip": ["ctyport-obs", "ctywide-obs", "ctywide-part", "ctywide-scenes", "ctywide-tasks", "haven-city-breath-of-peace", "krimson-wall", "mhcity-obs", "mhcity-obs2", "mhcity-part", "traffic-height-map", "trail", "trail-graph"],
         "replace": {"traffic-height-map": "havenj2-height-map"},
         // flying-turret.o: the war mode's jetpack guards (jak2-haven-city-war.gc), Jak 3's Krimzon
         // Guard flying turret drawn with Jak 2's jetpack guard; kg-debris-ag below: its death debris

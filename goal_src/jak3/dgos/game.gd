@@ -353,6 +353,7 @@
   "mods-menu.o" ;; added -- unified in-game "Mods" menu (see pc/features/mods-menu.gc)
   "jak2-haven-city-menu.o" ;; added -- og:jak2-haven-city warp to the havenj2 custom level
   "jak2-haven-city-levels.o" ;; added -- og:jak2-haven-city level-load-infos and continues (generated)
+  "haven-city-breath-of-peace-menu.o" ;; MOD haven-city-breath-of-peace -- Mods-menu toggles + GAME-resident state
   "drawable.o"
   "drawable-group.o"
   "drawable-inline-array.o"

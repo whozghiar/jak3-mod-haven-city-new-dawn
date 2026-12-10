@@ -1,0 +1,116 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+;; name: haven-city-breath-of-peace-menu.gc
+;; dgos: GAME
+;;
+;; Haven City: Breath of Peace -- GAME-resident half of the mod: the four Mods-menu toggles
+;; ([L3 + SELECT] > Mods > haven-city-breath-of-peace) and the data the city code points the game at.
+;;
+;; Why this file is in GAME and not with the gameplay code (CWI, haven-city-breath-of-peace.gc):
+;;   - the Mods menu must exist in every level, and a menu file must never be debug-only;
+;;   - the city code patches GAME-resident level-load-infos (the ctywide-* borrow aliases). Anything
+;;     those infos point at must outlive the CWI DGO, or leaving Haven City would leave dangling
+;;     pointers. So the replacement alias list and the saved originals live here.
+;;
+;; The menu only flips flags. The city code reads them every frame and applies or undoes each
+;; feature on its own (no CWI function is ever called from here, so nothing dangles when CWI unloads).
+;; Every feature ships OFF: with the four flags #f the game plays as stock.
+
+;; ------------------------------------------------------------------------------------------------
+;; Player toggles (read every frame by haven-city-breath-of-peace.gc)
+;; ------------------------------------------------------------------------------------------------
+
+;; Peace in Haven City: Freedom League guards in every district, citizens in every district except
+;; the Metal Head zone, no Krimson Guard robots nor Metal Heads. Yields to missions that drive the
+;; city's factions themselves.
+(define *mod-haven-city-breath-of-peace-peace* #f)
+
+;; Jak 2's alert system (wanted level 0-4, alert music, guards and Hellcats hunting Jak).
+(define *mod-haven-city-breath-of-peace-alert* #f)
+
+;; Freedom League Hellcat patrols in the city's air traffic.
+(define *mod-haven-city-breath-of-peace-hellcats* #f)
+
+;; Busier streets: more citizens (a larger share of them fat citizens) and more guards wherever the
+;; city already has some.
+(define *mod-haven-city-breath-of-peace-crowds* #f)
+
+;; ------------------------------------------------------------------------------------------------
+;; State shared with vanilla files (written by haven-city-breath-of-peace.gc)
+;; ------------------------------------------------------------------------------------------------
+
+;; #t while peace is actually enforced (toggle on and no mission driving the city). Read by the
+;; flitter-spawner hook in ctywide-obs.gc.
+(define *mod-haven-city-breath-of-peace-peace-active* #f)
+
+;; The borrow list every plain ctywide-* alias is switched to while peace is enforced: the stock
+;; `ctywide-ff` list (guards, cars, bikes, citizens). Citizens' art (ctypepa) must be resident in
+;; every district for them to walk there; Metal Head and robot art is not needed anymore.
+(define *mod-haven-city-breath-of-peace-peace-alias*
+  '(ctywide copy ctypesa auto ctycara auto ctycarb auto ctypepa special))
+
+;; The aliases the peace mode may patch, and the list each one held before (to restore it).
+(define *mod-haven-city-breath-of-peace-city-aliases*
+  (new 'static 'boxed-array :type symbol
+    'ctywide-ff 'ctywide-ff-kg 'ctywide-mh-kg 'ctywide-ff-mh 'ctywide-kg 'ctywide-mh 'ctywide-kg-mh
+    )
+  )
+
+(define *mod-haven-city-breath-of-peace-saved-aliases*
+  (new 'static 'boxed-array :type object #f #f #f #f #f #f #f)
+  )
+
+(defun mod-haven-city-breath-of-peace-city? ()
+  "#t while Jak 3's own city (ctywide) has its code linked (status login, loaded, alive or active):
+this mod's gameplay code is in CWI, ctywide's DGO, alone. Haven City: New Dawn's Jak 2 city links the
+city's vanilla files (ff-squad-control, guard) into its own DGO without this mod's code, so their
+hooks call into it only while this returns #t. No side effect."
+  (let ((lv (level-get *level* 'ctywide)))
+    (and lv
+         (or (= (-> lv status) 'login) (= (-> lv status) 'loaded) (= (-> lv status) 'alive) (= (-> lv status) 'active))
+         )
+    )
+  )
+
+;; ------------------------------------------------------------------------------------------------
+;; Mods menu
+;; ------------------------------------------------------------------------------------------------
+
+(define *mod-haven-city-breath-of-peace-menu*
+  (new 'static 'popup-menu-submenu :label "haven-city-breath-of-peace"
+    :entries (new 'static 'boxed-array :type popup-menu-entry
+      (new 'static 'popup-menu-flag :label "Peace in Haven City"
+           :is-toggled? (lambda () *mod-haven-city-breath-of-peace-peace*)
+           :on-confirm (lambda ()
+                         (set! *mod-haven-city-breath-of-peace-peace* (not *mod-haven-city-breath-of-peace-peace*))
+                         (none))
+           )
+      (new 'static 'popup-menu-flag :label "Jak 2 alert system"
+           :is-toggled? (lambda () *mod-haven-city-breath-of-peace-alert*)
+           :on-confirm (lambda ()
+                         (set! *mod-haven-city-breath-of-peace-alert* (not *mod-haven-city-breath-of-peace-alert*))
+                         (none))
+           )
+      (new 'static 'popup-menu-flag :label "Freedom League Hellcats"
+           :is-toggled? (lambda () *mod-haven-city-breath-of-peace-hellcats*)
+           :on-confirm (lambda ()
+                         (set! *mod-haven-city-breath-of-peace-hellcats* (not *mod-haven-city-breath-of-peace-hellcats*))
+                         (none))
+           )
+      (new 'static 'popup-menu-flag :label "Busier streets"
+           :is-toggled? (lambda () *mod-haven-city-breath-of-peace-crowds*)
+           :on-confirm (lambda ()
+                         (set! *mod-haven-city-breath-of-peace-crowds* (not *mod-haven-city-breath-of-peace-crowds*))
+                         (none))
+           )
+      )
+    )
+  )
+
+(defun mod-haven-city-breath-of-peace-build-menu ()
+  "Return this mod's entry for the Mods menu (pure: the menu is static)."
+  (the-as popup-menu-entry *mod-haven-city-breath-of-peace-menu*)
+  )
+
+(mods-menu-register "haven-city-breath-of-peace" mod-haven-city-breath-of-peace-build-menu)

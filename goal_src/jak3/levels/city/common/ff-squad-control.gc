@@ -17,6 +17,13 @@
 
 (define-extern *traffic-alert-level-force* symbol)
 
+;; MOD haven-city-breath-of-peace -- toggle (GAME, haven-city-breath-of-peace-menu.gc) and per-frame entry points
+;; (CWI, haven-city-breath-of-peace.gc, linked after this file) called from `update` below.
+(define-extern *mod-haven-city-breath-of-peace-alert* symbol)
+(define-extern mod-haven-city-breath-of-peace-alert-update (function ff-squad-control none))
+(define-extern mod-haven-city-breath-of-peace-update (function ff-squad-control none))
+(define-extern mod-haven-city-breath-of-peace-city? (function symbol))
+
 ;; DECOMP BEGINS
 
 (define *alert-level-settings* (new 'static 'squad-alert-state-settings
@@ -865,7 +872,13 @@
 
 (defmethod update ((this ff-squad-control))
   (call-parent-method this)
-  (ff-squad-control-method-45 this)
+  ;; MOD haven-city-breath-of-peace -- while the mod's alert toggle is on, its Jak 2 port replaces
+  ;; method-45. Its code is linked in Jak 3's city (CWI) alone: Haven City: New Dawn's Jak 2 city links
+  ;; this file too (havenj2's DGO), without it, so each call checks that ctywide is loaded.
+  (if (and *mod-haven-city-breath-of-peace-alert* (mod-haven-city-breath-of-peace-city?))
+      (mod-haven-city-breath-of-peace-alert-update this)
+      (ff-squad-control-method-45 this)
+      )
   (ff-squad-control-method-46 this)
   (when *cty-faction-manager*
     (let ((a2-0 (if (> (-> this alert-state level) 0)
@@ -877,6 +890,11 @@
       (faction-spawn *cty-faction-manager* 2 a2-0 #f #f)
       )
     )
+  ;; MOD haven-city-breath-of-peace -- peace, alert pools and Hellcat traffic, after every stock write
+  ;; (in Jak 3's city alone, see above)
+  (if (mod-haven-city-breath-of-peace-city?)
+      (mod-haven-city-breath-of-peace-update this)
+      )
   0
   (none)
   )
