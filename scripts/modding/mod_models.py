@@ -541,6 +541,11 @@ def run_game(ctx: Context, game: str, check: bool) -> int:
 
 
 def main() -> int:
+    # the launcher reads this output as UTF-8, but Python writes a pipe in the Windows code page
+    # (cp1252): a path with an accent (C:\Users\Grégoire) made a byte it can't read, which stopped
+    # the install ("stream did not contain valid UTF-8")
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
     parser.add_argument("--game", help="one game's manifest (default: every game's)")
     parser.add_argument("--check", action="store_true", help="only list the missing outputs")
