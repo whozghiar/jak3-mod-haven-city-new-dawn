@@ -498,18 +498,22 @@ jobs:
             PRERELEASE_FLAG="--prerelease"
           fi
 
-          if gh release view "${RELEASE_TAG}" --repo "${{ github.repository }}" >/dev/null 2>&1; then
-            echo "Release already exists, updating notes and uploading assets with --clobber..."
-            gh release edit "${RELEASE_TAG}" --title "${RELEASE_TAG}" --notes-file release_notes.md $PRERELEASE_FLAG --repo "${{ github.repository }}"
-            gh release upload "${RELEASE_TAG}" release-files/* --repo "${{ github.repository }}" --clobber
-          else
-            echo "Creating the release..."
-            gh release create "${RELEASE_TAG}" \
+          # the tag goes on the commit built (GITHUB_SHA), even when the release is published later
+          # than its creation, after a push to the branch
+          if gh release view "${RELEASE_TAG}" --repo "${{ github.repository }}" >/dev/null 2>&1 || \
+             ! gh release create "${RELEASE_TAG}" \
               release-files/* \
               --title "${RELEASE_TAG}" \
               --notes-file release_notes.md \
+              --target "${GITHUB_SHA}" \
               --repo "${{ github.repository }}" \
-              $PRERELEASE_FLAG
+              $PRERELEASE_FLAG; then
+            # a rerun, or a creation that failed half way: GitHub can answer HTTP 500 yet keep the
+            # release as a draft, without its tag. Upload the files again, then publish it.
+            echo "Release already exists, uploading assets with --clobber and publishing it..."
+            gh release upload "${RELEASE_TAG}" release-files/* --repo "${{ github.repository }}" --clobber
+            gh release edit "${RELEASE_TAG}" --title "${RELEASE_TAG}" --notes-file release_notes.md \
+              --draft=false --target "${GITHUB_SHA}" $PRERELEASE_FLAG --repo "${{ github.repository }}"
           fi
 
       - name: Commit & Push Updated index.json to Branch

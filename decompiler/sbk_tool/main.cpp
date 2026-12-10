@@ -16,11 +16,15 @@
 
 #include "common/log/log.h"
 #include "common/util/FileUtil.h"
+#include "common/util/unicode_util.h"
 
 #include "decompiler/data/extract_sbk.h"
 #include "third-party/CLI11.hpp"
 
 int main(int argc, char** argv) {
+  // Windows passes the arguments in its code page, but the paths are read as UTF-8: without this,
+  // a path with an accent (C:\Users\Grégoire, where a mod's install runs this) is not found
+  ArgumentGuard u8_guard(argc, argv);
   lg::set_stdout_level(lg::level::info);
   lg::set_flush_level(lg::level::info);
   lg::initialize();

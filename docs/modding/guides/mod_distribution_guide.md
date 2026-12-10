@@ -173,6 +173,8 @@ Each mod has two covers, each an in-game capture with the mod's title lettered o
 
 The launcher stretches each image to its frame without cropping it (the card at 4:5, the page to the window), so an image of another shape comes out distorted. A mod without them falls back to a single `docs/img/mod/mod_cover.png` for both.
 
+The launcher reads each mod's catalog from the `index.json` attached to its latest release, so covers added after a release show once that asset names them: set the two keys in the mod's `index.json` on `main`, push the images, re-upload the release's `index.json` with the same two keys (`gh release upload <tag> index.json --clobber`), then run `task modding-sync-catalog` on `master-dev`.
+
 > [!NOTE]
 > **Automated Master Catalog Maintenance:**
 > The consolidated root catalog is rebuilt daily by the `sync-global-catalog.yml` workflow (`scripts/modding/sync_global_catalog.py`, `task modding-sync-catalog`) from the mod repositories alone, which it finds by their `opengoal-mod` topic: for each one, the `index.json` attached to its most advanced release.

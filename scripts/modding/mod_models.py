@@ -546,6 +546,9 @@ def main() -> int:
     # the install ("stream did not contain valid UTF-8")
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
+    # errors on stdout too: the launcher stops reading the extractor's stderr as soon as it ends, so
+    # an error written there (a traceback, a sys.exit message) could miss the install's log
+    sys.stderr = sys.stdout
     parser = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
     parser.add_argument("--game", help="one game's manifest (default: every game's)")
     parser.add_argument("--check", action="store_true", help="only list the missing outputs")

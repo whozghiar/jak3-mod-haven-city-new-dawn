@@ -119,9 +119,12 @@ files when it syncs, and keeps only `release.yml`, `lint.yml` and `build.yml`
     `docs/modding/current_mod/texture_packs/`, and `mod_models` when the mod makes its models from
     the player's discs ([Models made from the player's discs](models_from_the_discs.md));
   - writes `SHA256SUMS.txt`, updates the mod's own `index.json` and commits it back;
-  - tags the release `<slug>-vX.Y.Z`. In a mod repository, the slug and game come from its
-    `index.json` (else from its `<game>-mod-<slug>` name), so the launcher keeps the same
-    catalog key.
+  - tags the release `<slug>-vX.Y.Z` on the commit it built. In a mod repository, the slug and
+    game come from its `index.json` (else from its `<game>-mod-<slug>` name), so the launcher
+    keeps the same catalog key.
+  - finishes a release that already exists: it uploads the files again and publishes it. GitHub
+    can answer HTTP 500 to the creation yet keep the release as a draft without its tag; the same
+    run then finishes it, and a rerun of the failed job does too.
 - **Catalog:** the global catalog lists the release at its next daily run (section 9).
 - **Permissions:** `contents: read` by default; only the `publish` job gets `contents: write`.
 
