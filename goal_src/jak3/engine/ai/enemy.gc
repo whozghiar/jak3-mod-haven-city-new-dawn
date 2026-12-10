@@ -7,6 +7,8 @@
 
 ;; og:jak2-haven-city added: the war's death cloud for the Krimzon Guard models (pc/features/jak2-haven-city-war.gc)
 (define-extern hj2-war-death-start (function process-drawable none))
+;; og:praxis-kg-invasion added: the Krimzon Guard models' death cloud (pc/features/praxis-kg-invasion.gc)
+(define-extern pki-death-start (function process-drawable none))
 
 ;; DECOMP BEGINS
 
@@ -1918,6 +1920,8 @@
      (set! (-> this enemy-flags) (the-as enemy-flag (logior (enemy-flag death-start) (-> this enemy-flags))))
      ;; og:jak2-haven-city added: a Krimzon Guard model's death cloud (hj2-war-death-start)
      (hj2-war-death-start this)
+     ;; og:praxis-kg-invasion added: a Krimzon Guard model's death cloud (pki-death-start)
+     (pki-death-start this)
      (send-event (ppointer->process (-> this parent)) 'child-die)
      (when (< (-> *event-queue* length) (-> *event-queue* allocated-length))
        (let ((v1-269 (-> *event-queue* data (-> *event-queue* length))))

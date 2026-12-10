@@ -9,6 +9,10 @@
 (define-extern hj2-war-reload-speed (function process float float))
 (define-extern hj2-war-melee-ok? (function process-drawable symbol))
 (define-extern hj2-war-reload-break-ok? (function process-drawable symbol))
+;; og:praxis-kg-invasion added: the invasion's guard rules (pc/features/praxis-kg-invasion.gc, GAME)
+(define-extern pki-reload-speed (function process float float))
+(define-extern pki-melee-ok? (function process-drawable symbol))
+(define-extern pki-reload-break-ok? (function process-drawable symbol))
 
 ;; DECOMP BEGINS
 
@@ -131,7 +135,8 @@
        (go-virtual grenade-throw-post-reloading)
        )
       ;; og:jak2-haven-city added the war's rule: the rifle butt for Jak alone (hj2-war-melee-ok?)
-      ((and (< (-> self target-self-xz-dist) 16384.0) (hj2-war-melee-ok? self))
+      ;; og:praxis-kg-invasion added the invasion's rule: the same (pki-melee-ok?)
+      ((and (< (-> self target-self-xz-dist) 16384.0) (hj2-war-melee-ok? self) (pki-melee-ok? self))
        (go-virtual close-attack)
        )
       )
@@ -334,7 +339,11 @@
     )
   :trans (behavior ()
     ;; og:jak2-haven-city added the war's rule: the reload broken off for Jak alone (hj2-war-reload-break-ok?)
-    (when (and (>= (/ (-> self grenade-guard-min-player-dist) 2) (-> self target-self-xz-dist)) (hj2-war-reload-break-ok? self))
+    ;; og:praxis-kg-invasion added the invasion's rule: the same (pki-reload-break-ok?)
+    (when (and (>= (/ (-> self grenade-guard-min-player-dist) 2) (-> self target-self-xz-dist))
+               (hj2-war-reload-break-ok? self)
+               (pki-reload-break-ok? self)
+               )
       (cond
         ((not (time-elapsed? (-> self state-time) (seconds 1.5)))
          (+! (-> self num-times-reloading-interrupted) 1)
@@ -358,7 +367,8 @@
   :code (behavior ()
     (ja-channel-push! 1 (seconds 0.2))
     ;; og:jak2-haven-city added the speed hook (hj2-war-reload-speed): a Krimzon Guard of the war reloads faster
-    (ja-no-eval :group! crimson-guard-grenade-reload-ja :num! (seek! max (hj2-war-reload-speed self 0.92)) :frame-num 0.0)
+    ;; og:praxis-kg-invasion added the speed hook (pki-reload-speed): a guard of the invasion reloads faster
+    (ja-no-eval :group! crimson-guard-grenade-reload-ja :num! (seek! max (pki-reload-speed self (hj2-war-reload-speed self 0.92))) :frame-num 0.0)
     (until (ja-done? 0)
       (let ((gp-0 (handle->process (-> self reloading-ammo)))
             (f0-4 (ja-frame-num 0))
@@ -375,16 +385,16 @@
           )
         )
       (suspend)
-      ;; og:jak2-haven-city added the speed hook
-      (ja :num! (seek! max (hj2-war-reload-speed self 0.92)))
+      ;; og:jak2-haven-city and og:praxis-kg-invasion added the speed hooks
+      (ja :num! (seek! max (pki-reload-speed self (hj2-war-reload-speed self 0.92))))
       )
     (ja-channel-push! 1 0)
-    ;; og:jak2-haven-city added the speed hook
-    (ja-no-eval :group! crimson-guard-cock-gun-ja :num! (seek! max (hj2-war-reload-speed self 0.5)) :frame-num 0.0)
+    ;; og:jak2-haven-city and og:praxis-kg-invasion added the speed hooks
+    (ja-no-eval :group! crimson-guard-cock-gun-ja :num! (seek! max (pki-reload-speed self (hj2-war-reload-speed self 0.5))) :frame-num 0.0)
     (until (ja-done? 0)
       (suspend)
-      ;; og:jak2-haven-city added the speed hook
-      (ja :num! (seek! max (hj2-war-reload-speed self 0.5)))
+      ;; og:jak2-haven-city and og:praxis-kg-invasion added the speed hooks
+      (ja :num! (seek! max (pki-reload-speed self (hj2-war-reload-speed self 0.5))))
       )
     (crimson-guard-method-285 self 1)
     (go-hostile self)

@@ -7,6 +7,8 @@
 
 ;; og:jak2-haven-city added: the war's rule for the rifle butt (pc/features/jak2-haven-city-war.gc, GAME)
 (define-extern hj2-war-melee-ok? (function process-drawable symbol))
+;; og:praxis-kg-invasion added: the invasion's rule for the rifle butt (pc/features/praxis-kg-invasion.gc, GAME)
+(define-extern pki-melee-ok? (function process-drawable symbol))
 
 ;; DECOMP BEGINS
 
@@ -465,7 +467,8 @@
              )
             (else
               ;; og:jak2-haven-city added the war's test (hj2-war-melee-ok?): a war guard strikes Jak only
-              (if (and (crimson-guard-method-269 this s5-0) (hj2-war-melee-ok? this))
+              ;; og:praxis-kg-invasion added the invasion's test (pki-melee-ok?): the same for its guards
+              (if (and (crimson-guard-method-269 this s5-0) (hj2-war-melee-ok? this) (pki-melee-ok? this))
                   (go (method-of-object this close-attack))
                   )
               )

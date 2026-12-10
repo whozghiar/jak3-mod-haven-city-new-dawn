@@ -7,6 +7,8 @@
 
 ;; og:jak2-haven-city added: the war's traffic distances (pc/features/jak2-haven-city-war.gc, GAME)
 (define-extern hj2-war-cell-dist (function int float float))
+;; og:praxis-kg-invasion added: the invasion's traffic distances (pc/features/praxis-kg-invasion.gc, GAME)
+(define-extern pki-cell-dist (function int float float))
 
 ;; DECOMP BEGINS
 
@@ -911,9 +913,10 @@
     )
   (let ((s5-0 (math-camera-pos))
         ;; og:jak2-haven-city added the hook (hj2-war-cell-dist): wider at war, stock otherwise
-        (f30-0 (hj2-war-cell-dist 0 81920.0))
+        ;; og:praxis-kg-invasion added the hook (pki-cell-dist): wider during the invasion, stock otherwise
+        (f30-0 (pki-cell-dist 0 (hj2-war-cell-dist 0 81920.0)))
         (f28-0 819200.0)
-        (f26-0 (hj2-war-cell-dist 1 491520.0))
+        (f26-0 (pki-cell-dist 1 (hj2-war-cell-dist 1 491520.0)))
         )
     (dotimes (s4-0 (the-as int (-> this city-info cell-count)))
       (let ((s3-0 (-> this city-info cell-array s4-0)))

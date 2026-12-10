@@ -104,6 +104,16 @@
 (hash-table-set! *file-entry-map* "hj2-hover-red-ag.go" #f)
 (hash-table-set! *file-entry-map* "hj2-hover-blue-ag.go" #f)
 
+;; og:praxis-kg-invasion added: the invasion's art groups in Jak 3's city (ctypesa.gd: the Krimzon
+;; Guards, ctypesc.gd: the jetpack guard), built by build-actor below: pre-marked so that cgo-file
+;; doesn't look for them in the decompiler's output
+(hash-table-set! *file-entry-map* "pki-kg-red-ag.go" #f)
+(hash-table-set! *file-entry-map* "pki-kg-red-gl-ag.go" #f)
+(hash-table-set! *file-entry-map* "pki-kg-yellow-ag.go" #f)
+(hash-table-set! *file-entry-map* "pki-kg-yellow-gl-ag.go" #f)
+(hash-table-set! *file-entry-map* "pki-hover-red-ag.go" #f)
+(hash-table-set! *file-entry-map* "pki-hover-blue-ag.go" #f)
+
 (cgo-file "game.gd" '("$OUT/obj/gcommon.o" "$OUT/obj/gstate.o" "$OUT/obj/gstring.o" "$OUT/obj/gkernel.o"))
 
 ;; note: some of these dependencies are slightly wrong because cgo-file doesn't really handle
@@ -447,6 +457,25 @@
 ;; - joint-channel: how many joint channels the actor should have. defaults to 6.
 ;; more complicated actors like jak that make a lot of use of animation blending can have 24+ channels.
 (build-actor "test-actor" :gen-mesh #t)
+
+;; og:praxis-kg-invasion added: Jak 2's Krimzon Guards and jetpack guard, made from the player's discs
+;; by task modding-models (custom_assets/jak3/models/models.jsonc; at an install, the extractor runs
+;; it) and shipped in CTYPESA.DGO and CTYPESC.DGO. The rips run
+;; at 15 frames per second: keep it, so every clip keeps its frame count.
+(build-actor "pki-kg-red" :framerate 15.0 :joint-channel 8)
+(build-actor "pki-kg-red-gl" :framerate 15.0 :joint-channel 8)
+(build-actor "pki-kg-yellow" :framerate 15.0 :joint-channel 8)
+(build-actor "pki-kg-yellow-gl" :framerate 15.0 :joint-channel 8)
+(build-actor "pki-hover-red" :framerate 15.0)
+(build-actor "pki-hover-blue" :framerate 15.0)
+
+;; og:praxis-kg-invasion added: the invasion's fight music, Jak 2's fight against Baron Praxis
+;; (Jak 2's DANGER4.MUS, drill-baron.gc's 'danger4), copied from the player's Jak 2 disc as
+;; custom_assets/jak3/music/PKIDANG4.MUS by task modding-models (Jak 3 has no file of that name; the
+;; music 'pkidang4), then next to Jak 3's own files. Jak 2 and Jak 3
+;; share the music file format (the mod Haven City: New Dawn plays Jak 2's this way).
+(defstep :in "custom_assets/jak3/music/PKIDANG4.MUS" :tool 'copy :out '("$OUT/iso/PKIDANG4.MUS"))
+(set! *all-sbk* (cons "$OUT/iso/PKIDANG4.MUS" *all-sbk*))
 
 ;;;;;;;;;;;;;;;;;;;;;
 ;; ANIMATIONS

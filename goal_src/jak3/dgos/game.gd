@@ -498,4 +498,5 @@
   "jak2-haven-city-war.o" ;; added -- og:jak2-haven-city the war mode: switch, looks of Jak 2's guards, hooks of the city's traffic
   "jak2-haven-city-kg.o" ;; added -- og:jak2-haven-city the war mode's Krimzon Guards in the places around the city (hj2-kg-spawner, hj2-kg-soldier)
   "hj2-common-obs.o" ;; added -- og:jak2-haven-city decor classes of Jak 2's places shared by levels loaded together (windmills, flip steps...)
+  "praxis-kg-invasion.o" ;; added -- og:praxis-kg-invasion switch, zones, looks of Jak 2's guards, hooks of the city's traffic, Mods menu entry
  ))

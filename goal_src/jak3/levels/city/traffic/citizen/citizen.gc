@@ -7,6 +7,8 @@
 
 ;; og:jak2-haven-city added: the war's shuffle pace (pc/features/jak2-haven-city-war.gc, GAME)
 (define-extern hj2-war-shuffle-rate (function process-drawable float float))
+;; og:praxis-kg-invasion added: the invasion's shuffle pace (pc/features/praxis-kg-invasion.gc, GAME)
+(define-extern pki-shuffle-rate (function process-drawable float float))
 
 ;; DECOMP BEGINS
 
@@ -924,7 +926,9 @@
              )
         (if (logtest? (-> self flags) (citizen-flag shuffle-mode))
             ;; og:jak2-haven-city added the hook (hj2-war-shuffle-rate): 1.0, but for a Krimzon Guard of the war
-            (set! f0-25 (hj2-war-shuffle-rate self f30-0))
+            ;; og:praxis-kg-invasion added the hook (pki-shuffle-rate): 1.0, but for a guard of the invasion.
+            ;; Each gives 1.0 for a unit not its own, so their product is the one that applies.
+            (set! f0-25 (* (hj2-war-shuffle-rate self f30-0) (pki-shuffle-rate self f30-0)))
             )
         (let ((f0-26 (* f0-25 (-> self travel-anim-scale-speed))))
           (ja :num! (loop! f0-26))
