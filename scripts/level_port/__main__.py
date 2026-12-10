@@ -23,6 +23,12 @@ from level_port.common import files  # noqa: E402
 
 
 def main():
+    # the launcher reads this output as UTF-8, but Python writes a pipe in the Windows code page
+    # (cp1252): a path with an accent (C:\Users\Grégoire) made a byte it can't read, which stopped
+    # the install ("stream did not contain valid UTF-8")
+    sys.stderr.reconfigure(encoding="utf-8")
+    # the launcher's UI shows the output while it runs, mixed with the extractor's
+    sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
     parser = argparse.ArgumentParser(prog="python scripts/level_port",
                                      description="Turns levels of one Jak game into custom levels "
                                                  "of another, as a port manifest describes.")
@@ -40,8 +46,6 @@ def main():
                                             "out/build/Release/bin/fr3_check)")
     args = parser.parse_args()
     manifest = os.path.abspath(args.manifest)
-    # the launcher's UI shows the output while it runs, mixed with the extractor's
-    sys.stdout.reconfigure(line_buffering=True)
     # the tools and the discs, absolute (as given from here): every path of the port is relative
     # to the root
     isos = {}
