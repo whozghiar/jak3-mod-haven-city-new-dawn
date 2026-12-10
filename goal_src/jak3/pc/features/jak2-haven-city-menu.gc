@@ -30,6 +30,10 @@
   2's levels, usable with the mod off too. The traffic, its Hellcats and guard
   bikes, and Jak 2's alert are always on in Jak 2's levels (jak2-haven-city-world.gc).
 
+  Last, the two modes of Jak 3's own city merged into this mod, each a submenu its own file adds
+  (mod-jak2-haven-city-menu-add): Breath of Peace (haven-city-breath-of-peace-menu.gc) and the
+  Praxis invasion (praxis-kg-invasion.gc). Their Peace and Invasion switches exclude each other.
+
 |#
 
 ;; defined in jak2-haven-city-world.gc, which GAME loads after this file
@@ -86,7 +90,8 @@ cycle, any negative hour)."
 
 (define *mod-jak2-haven-city-menu*
   (new 'static 'popup-menu-submenu :label "Haven City: New Dawn"
-    :entries (new 'static 'boxed-array :type popup-menu-entry
+    ;; 4 entries here, room for the 2 submenus mod-jak2-haven-city-menu-add puts after them
+    :entries (new 'static 'boxed-array :type popup-menu-entry :length 4 :allocated-length 6
       ;; the mod's switch: the Freedom HQ's time gate, the weather, the entries below (each greyed out
       ;; while the mod is off, an entry-disabled? lambda: a static field can't name a function)
       (new 'static 'popup-menu-flag :label "Mod enabled"
@@ -178,6 +183,32 @@ cycle, any negative hour)."
         )
       )
     )
+  )
+
+(defun mod-jak2-haven-city-menu-add ((entry popup-menu-entry))
+  "Called at load by the files of the modes of Jak 3's city merged into this mod (Breath of Peace,
+the Praxis invasion): puts entry, their submenu, at the end of this mod's menu, or in place of the
+entry with the same label (a reload of that file). An entry past the array's room is dropped.
+Returns nothing."
+  (let ((arr (-> *mod-jak2-haven-city-menu* entries))
+        (slot -1)
+        )
+    (dotimes (i (-> arr length))
+      (if (string= (-> arr i label) (-> entry label))
+          (set! slot i)
+          )
+      )
+    (cond
+      ((>= slot 0)
+       (set! (-> arr slot) entry)
+       )
+      ((< (-> arr length) (-> arr allocated-length))
+       (+! (-> arr length) 1)
+       (set! (-> arr (+ (-> arr length) -1)) entry)
+       )
+      )
+    )
+  (none)
   )
 
 (defun mod-jak2-haven-city-build-menu ()

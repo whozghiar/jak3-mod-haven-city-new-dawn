@@ -974,11 +974,18 @@ it one or no longer one."
   )
 
 (define *mod-praxis-kg-invasion-menu*
-  (new 'static 'popup-menu-submenu :label "Praxis KG Invasion"
+  (new 'static 'popup-menu-submenu :label "Praxis invasion (Jak 3's city)"
     :entries (new 'static 'boxed-array :type popup-menu-entry
-      (new 'static 'popup-menu-flag :label "Invasion on (Jak 3's city)"
+      ;; switching the invasion on switches Breath of Peace's peace off (haven-city-breath-of-peace-menu.gc)
+      (new 'static 'popup-menu-flag :label "Invasion on"
            :is-toggled? (lambda () *mod-praxis-kg-invasion*)
-           :on-confirm (lambda () (mod-praxis-kg-invasion-set (not *mod-praxis-kg-invasion*)) (none))
+           :on-confirm (lambda ()
+                         (mod-praxis-kg-invasion-set (not *mod-praxis-kg-invasion*))
+                         (if *mod-praxis-kg-invasion*
+                             (set! *mod-haven-city-breath-of-peace-peace* #f)
+                             )
+                         (none)
+                         )
            )
       (new 'static 'popup-menu-submenu :label "Conflict zones"
         :entries (new 'static 'boxed-array :type popup-menu-entry
@@ -1005,10 +1012,5 @@ it one or no longer one."
     )
   )
 
-(defun mod-praxis-kg-invasion-build-menu ()
-  "The mod's entry of the Mods menu (mods-menu.gc), rebuilt each time the menu opens. Returns the
-static submenu."
-  (the-as popup-menu-entry *mod-praxis-kg-invasion-menu*)
-  )
-
-(mods-menu-register "praxis-kg-invasion" mod-praxis-kg-invasion-build-menu)
+;; a submenu of Haven City: New Dawn's entry (jak2-haven-city-menu.gc)
+(mod-jak2-haven-city-menu-add *mod-praxis-kg-invasion-menu*)
