@@ -17,6 +17,9 @@
 ;; ---vehicle-rider-flag
 
 
+;; og:praxis-kg-invasion added: is this rider a Krimzon Guard (pc/features/praxis-kg-invasion.gc, GAME)
+(define-extern pki-kg? (function process symbol))
+
 ;; DECOMP BEGINS
 
 (deftype vehicle-rider (process-focusable)
@@ -148,12 +151,21 @@
        (set! (-> gp-0 entity) #f)
        (vector-reset! (-> gp-0 velocity))
        (when (logtest? (-> self flags) (vehicle-rider-flag vr3))
-         (squad-control-method-18 (-> self squad) 2 *target*)
+         ;; og:praxis-kg-invasion changed: a Krimzon Guard pilot (Breath of Peace's red ships) raises no
+         ;; Freedom League alert
+         (if (not (pki-kg? self))
+             (squad-control-method-18 (-> self squad) 2 *target*)
+             )
          (set! (-> gp-0 object-type) (traffic-type guard-a))
          )
        (vector-copy! (-> gp-0 position) (-> self root trans))
        (quaternion-copy! (-> gp-0 rotation) (-> self root quat))
-       (send-event *traffic-manager* 'activate-object gp-0)
+       ;; og:praxis-kg-invasion changed: nor becomes a guard on foot (one woken here, with no street,
+       ;; would be a Freedom League one: pki-wake-ok?)
+       ;; ponytail: the Krimzon Guard pilot just vanishes; wake a red guard here if it shows
+       (if (not (pki-kg? self))
+           (send-event *traffic-manager* 'activate-object gp-0)
+           )
        )
      (logclear! (-> self flags) (vehicle-rider-flag vr1))
      (go-inactive self)

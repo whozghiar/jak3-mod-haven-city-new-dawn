@@ -543,13 +543,13 @@ Three traps:
 
 ### 11.1 Mods menu
 
-L3 + SELECT, Mods, Haven City: New Dawn: the first of the mod's three entries, one per mode
+L3 + SELECT, Mods, Haven City: New Dawn: the first of the mod's two entries, one per mode
 ([guide, 10](haven_city_new_dawn_readme.md#10-the-modes-of-jak-3s-city)). Every entry but "Enabled"
 is greyed out while the mod is off.
 
 | Entry | Does |
 |---|---|
-| Enabled | Switches the mod on or off; off at each boot. On switches Breath of Peace and the Praxis invasion off; off in Jak 2's world brings Jak back to Jak 3's Freedom HQ |
+| Enabled | Switches the mod on or off; off at each boot. On switches Breath of Peace (and its Praxis invasion) off; off in Jak 2's world brings Jak back to Jak 3's Freedom HQ |
 | War between KG and FF | The war mode, in Jak 2's world |
 | Warp to Haven City (Jak 2) | A submenu: Warp to Jak 2 Portal (the underground hideout), Warp to a district (a district, or a place in it), Warp outside the city (a place outside the city, or back to Jak 3's Freedom HQ) |
 | Time of day (Jak 2) | The hour of Jak 2's levels. The weather: Misc options > Weather |

@@ -90,6 +90,22 @@
       "recolor": {"hues": [-15, 15], "rotate": 217, "min_saturation": 0.3,
                   "textures": ["kcbackjet01", "kcfrontend01", "kcfrontgard01"]}
     },
+    // The same two in Jak 2's red, the Praxis invasion's: on the same textures, any blue turned
+    // red (the rip is red without Rising Resistance's texture pack, blue with it), as the level
+    // port's hj2-hellcat-red and hj2-guard-bike-red
+    "bop-hellcat-red": {
+      "level": "ctypesa",
+      "mesh": "jak2/lwidea/hellcat-lod0.glb",
+      "recolor": {"hues": [190, 250], "rotate": 143, "min_saturation": 0.3,
+                  "textures": ["backThing01", "dash01", "hood01", "jetTop01", "kcfrontend01", "stripe03", "wing01", "wing02"]}
+    },
+    "bop-guard-bike-red": {
+      "level": "ctypesa",
+      "mesh": "jak2/lwidea/crimson-bike-lod0.glb",
+      "prims": [5, 6, 7, 8, 9, 10, 18, 19, 20, 21],
+      "recolor": {"hues": [190, 250], "rotate": 143, "min_saturation": 0.3,
+                  "textures": ["kcbackjet01", "kcfrontend01", "kcfrontgard01"]}
+    },
     // The Freedom League's jetpack guard: the same, its cguardgame-* images taken from Jak 3's blue
     // guard (the mod Battlefront's bf-hover-blue recipe)
     "pki-hover-blue": {

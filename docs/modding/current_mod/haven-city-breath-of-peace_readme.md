@@ -10,21 +10,24 @@ live in the Lisp wiki ([`.agents/skills/goal-lisp/wiki/`](../../../.agents/skill
 ## 1. Features
 
 The mode is off at each boot. Its entry of the Mods menu, [L3 + SELECT] > Mods > Breath of Peace,
-opens on "Enabled"; the two other entries are greyed out while it is off. It is one of Haven City:
-New Dawn's three modes, one at a time: switching it on switches New Dawn and the Praxis invasion
-off, and switching either of those on switches it off.
+opens on "Enabled"; the other entries are greyed out while it is off. It is one of Haven City: New
+Dawn's two modes, one at a time: switching it on switches New Dawn off, and switching New Dawn on
+switches it off. Switching it on also switches Peace and the alert on, its defaults: no conflict in
+any district, and Jak 2's alert system.
 
 | Entry | Effect |
 |---|---|
-| Enabled | The mode on: the Freedom League's patrols of Jak 2's Hellcats and guard bikes, and the busier streets. Off also switches the two entries below off |
+| Enabled | The mode on: the Freedom League's patrols of Jak 2's Hellcats and guard bikes, the busier streets, and Peace and the alert. Off switches every entry below off |
 | Peace in Haven City | Freedom League guards in every district, Metal Head zone included. Citizens in every district except the Metal Head zone. No Krimson Guard robots and no Metal Heads (traffic and flitter spawners). Steps aside while a mission drives the city's factions. |
 | Jak 2 Alert System | Jak 2's wanted level: hitting a civilian or attacking a guard starts an alert (levels 0-4), guards then hunt Jak, the city plays its battle music and the minimap pulses red. Every 8 kills raise the level. The alert lasts 30 s after the last offence (faster while Jak hides), then ends once no guard, Hellcat or guard bike hunts anymore. |
+| Praxis Invasion | Jak 2's Krimzon Guard, on foot, with jetpacks and in red Hellcats and guard bikes, fights the Freedom League in the conflict zones; the rest of the city keeps the peace. Off at each boot. How it works: [`praxis_kg_invasion_readme.md`](praxis_kg_invasion_readme.md), and for the red ships the mod's guide, [10](haven_city_new_dawn_readme.md#10-the-modes-of-jak-3s-city) |
+| Select conflict zones | Greyed out while the invasion is off. Whole city, or any of the 9 districts (Port, Port Metal Head border, Industrial Sections A and B, Slums A, B and C, Genc, Metal Head city); the whole city by default |
 
 What "Enabled" brings:
 
 | Feature | Effect |
 |---|---|
-| Patrols | Three Hellcats and three guard bikes, Jak 2's models recolored Freedom League blue, fly in the city's air traffic, each with a Freedom League guard at the controls (five of each from alert level 3). With the alert on they chase and shoot Jak from alert level 2, or when he attacks one. Jak can steal one like a city car: its pilot is knocked off and turns into a guard on foot, which raises the alert to 2. Flying it, Jak fires its front gun with R1. |
+| Patrols | Three Hellcats and three guard bikes, Jak 2's models recolored Freedom League blue, fly in the city's air traffic, each with a Freedom League guard at the controls (five of each from alert level 3). With the alert on they chase and shoot Jak from alert level 2, or when he attacks one. Jak can steal one like a city car: its pilot is knocked off and turns into a guard on foot, which raises the alert to 2, and the guards and the other patrols hunt him. Flying it, Jak fires its front gun with R1. With the Praxis invasion on, three red Hellcats and three red guard bikes of the Krimzon Guard join them in the conflict zones. |
 | Busier streets | Citizen pools 16 male, 16 female, 10 fat (stock 10, 10, 3), so about one citizen in four is a fat citizen. Guard caps x1.7 (11 instead of 7 at alert level 0). Only types the story currently allows get more. |
 
 ![Jak 2's guard bike and Hellcat in Freedom League blue, parked side by side in Jak 3's port](../../img/mod/bop-patrols.jpg)
@@ -93,7 +96,7 @@ method-45:
 |---|---|
 | Settings | Jak 2's five-level table in Jak 3's layout. Level 0 is Jak 3's stock level 0 (3 tazers, 3 rifles, 1 grenadier). Levels 1-4 scale Jak 2's guard counts by Jak 3's denser patrol and keep Jak 2's aim and fire timings. |
 | Raise | Civilian hit by a shot or explosion, or twice in melee (stock). Any attack on a guard (mod hook). Attack on a Hellcat: level 2. Kill escalation: 8 kills per level of civilians, guards and their vehicles. |
-| Hunt | Every frame of an active alert, each guard receives `'member-attacked` (Jak 3's own "angry at Jak" hatred switch) and each Hellcat `'alert-begin`. |
+| Hunt | Every frame of an active alert, each guard receives `'member-attacked` (Jak 3's own "angry at Jak" hatred switch) and each blue Hellcat and guard bike `'alert-begin`. A ship answers `'alert-begin` only while the alert is on: Jak 3's squad sends it alone (`ff-squad-control-method-47`) when a pilot is knocked off, which the guards ignore, so with the alert off the ships hunted a thief and the guards did not. |
 | End | After 30 s without offence the alert enters its ending phase: guards and Hellcats stand down (hatred reset, `'end-pursuit`, `'alert-end`) and no new guard or Hellcat activates. Three seconds after the last hunter stood down, the level drops to 0. Jak 2 waited for every guard to leave; Jak 3's denser patrols would keep that from ever happening. |
 | Music | Jak 3's city battle track `fight1`, written each frame on the faction manager's own persistent key `'cty-faction-music`, so it never flickers back mid-alert. `city1` is restored at the end the way the game does it. |
 | HUD | `*game-info* wanted-flash`, which still drives the red minimap ring. |
@@ -135,7 +138,8 @@ vehicle type at all. The mode:
   8 s out of sight;
 - lets Jak steal one: both use the city vehicles' pilot stance, so the stock boarding code works once
   the `no-hijack` flag is left off. The stock code knocks the pilot off (`target-pilot.gc`); his
-  `vr3` flag turns him into a guard on foot and raises the alert to 2. Entering `player-control`
+  `vr3` flag turns him into a guard on foot and raises the alert to 2 (`squad-control-method-18`),
+  which sends the guards after Jak. A red ship's Krimzon Guard pilot raises nothing and vanishes. Entering `player-control`
   drops the vehicle's alert and chase, so the alert stops counting it as a hunter. While Jak flies
   it, the game holds `ctypesa` loaded (`'player-enter-vehicle` sets `borrow-hold-perm` to the type's
   level);
@@ -146,6 +150,12 @@ vehicle type at all. The mode:
 
 Without peace, the patrols only fly where Freedom League guards may spawn (they share the guards'
 faction slot and art level).
+
+With the Praxis invasion on, every other ship of each kind is red (`pki-ship-pick-red?`): the
+recolored models `bop-hellcat-red` and `bop-guard-bike-red`, a Krimzon Guard pilot, an attacker of
+Jak 3's attack controller that hunts Jak and the Freedom League in the conflict zones only. The blue
+ones fight it there. The mod's guide, [10](haven_city_new_dawn_readme.md#10-the-modes-of-jak-3s-city),
+explains the sides, the controller and the foe logic.
 
 ### 3.4 Busier streets
 
@@ -182,7 +192,8 @@ mod's [test notebook](haven_city_new_dawn_tests.md); the checks below are the on
 | Mode on | Blue Hellcats and guard bikes with a guard at the controls fly the traffic lanes. |
 | Alert on, shoot a Hellcat or a guard bike | It chases Jak and fires its front gun. |
 | A pilot | Blue guard, no dark guard mesh, no weapon. |
-| Steal a Hellcat or a guard bike (triangle) | Jak flies it; the pilot drops as a guard on foot and the alert reaches 2. |
+| Steal a Hellcat or a guard bike (triangle) | Jak flies it; the pilot drops as a guard on foot, the alert reaches 2 and the guards on foot attack Jak. |
+| Invasion on, in a conflict zone | Red Hellcats and guard bikes with a Krimzon Guard pilot fight the blue ones and the Freedom League; none outside the zones. |
 | Fly a stolen one, hold R1 | The front gun fires straight ahead about three times a second. |
 | Mode on, the streets | Noticeably more citizens and guards, about one fat citizen in four. |
 | Die during an alert | Respawn without the alert, Hellcats still spawn. |
@@ -193,4 +204,6 @@ mod's [test notebook](haven_city_new_dawn_tests.md); the checks below are the on
 - Jak 2's alarm sound effect is not played: the alert uses the battle music only.
 - Jak cannot use his own gun while flying a Hellcat or a guard bike (constants flag `#x20` off,
   unlike the city cars): the vehicle's front gun replaces it.
-- A Hellcat or a guard bike stolen and flown is played by hand only: no scenario boards one.
+- No scenario boards a flying ship: scenario 13 of the mod knocks a pilot off with the event boarding
+  sends. In one run, Jak boarding a parked ship raised no alert (cause not found; possibly a parked
+  ship's pilot is not seated, so nothing knocks him off).

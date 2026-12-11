@@ -155,7 +155,10 @@
 
 (defun initialize-cty-attack-controller ()
   (set! *cty-attack-controller* (new 'loading-level 'cty-attack-controller))
-  (init! *cty-attack-controller* 64 17 22)
+  ;; og:preserve-this og:praxis-kg-invasion changed 64 to 128 attackers: Breath of Peace's busier streets
+  ;; (42 citizens), the invasion's 20 guards, jetpack guards and both sides' ships register at once, and
+  ;; a citizen or guard finding the list full calls init! on #f
+  (init! *cty-attack-controller* 128 17 22)
   (none)
   )
 

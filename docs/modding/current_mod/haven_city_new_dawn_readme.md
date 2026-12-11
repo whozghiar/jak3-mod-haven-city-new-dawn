@@ -27,8 +27,9 @@ to the mod updates it in the same work. The in-game tests are in
 
 The mod puts Jak 2's Haven City and the places around it inside Jak 3, as they are at the end of
 Jak 2, and adds a war mode: in Jak 2's world, Jak 2's Krimzon Guards fight Jak 3's Freedom
-League. Two more modes act in Jak 3's own city, each once a mod of its own: Breath of Peace and the
-Praxis invasion ([10](#10-the-modes-of-jak-3s-city)). Three kinds of work make it:
+League. A second mode, Breath of Peace, acts in Jak 3's own city, with the Praxis invasion as one of
+its options; each was once a mod of its own ([10](#10-the-modes-of-jak-3s-city)). Three kinds of work
+make it:
 
 | Kind | Where | Made by |
 |---|---|---|
@@ -757,30 +758,64 @@ start fails. Saves and settings stay from one boot to the next
 ## 10. The modes of Jak 3's city
 
 Two modes of the mod act in Jak 3's own city, not in Jak 2's: **Breath of Peace** (Jak 2's blue
-Hellcats and guard bikes, busier streets, peace, Jak 2's alert) and the **Praxis invasion** (Jak 2's Krimzon Guard
-fights the Freedom League in Jak 3's streets). Each was a mod of its own until the three became one;
-each keeps its own developer notes:
+Hellcats and guard bikes, busier streets, peace, Jak 2's alert) and its option the **Praxis
+invasion** (Jak 2's Krimzon Guard, on foot, with jetpacks and in red Hellcats and guard bikes, fights
+the Freedom League in the conflict zones). Each was a mod of its own until the three became one; each
+keeps its own developer notes:
 [`haven-city-breath-of-peace_readme.md`](haven-city-breath-of-peace_readme.md) and
-[`praxis_kg_invasion_readme.md`](praxis_kg_invasion_readme.md). This section is how the three modes
-live together.
+[`praxis_kg_invasion_readme.md`](praxis_kg_invasion_readme.md). This section is how they live
+together.
 
-**Three Mods menu entries, one mode at a time.** Each mode registers its own entry: "Haven City:
-New Dawn" (`jak2-haven-city-menu.gc`), "Breath of Peace" (`haven-city-breath-of-peace-menu.gc`) and
-"Praxis Invasion" (`praxis-kg-invasion.gc`). Each opens on "Enabled"; its other entries are greyed
-out while it is off (`entry-disabled?`). Switching one mode on switches the other two off, and
-switching New Dawn off while Jak is in Jak 2's world sends him to Jak 3's Freedom HQ (the continue
-`freehq-start`). Every mode is off at each boot.
+**Two Mods menu entries, one mode at a time.** "Haven City: New Dawn" (`jak2-haven-city-menu.gc`)
+and "Breath of Peace" (`haven-city-breath-of-peace-menu.gc`). Each opens on "Enabled"; its other
+entries are greyed out while it is off (`entry-disabled?`), and "Select conflict zones" also while
+the invasion is off. Switching one mode on switches the other off, and switching New Dawn off while
+Jak is in Jak 2's world sends him to Jak 3's Freedom HQ (the continue `freehq-start`). Switching
+Breath of Peace on switches Peace and the alert on with it; switching it off switches every option
+off, the invasion too. Every mode is off at each boot.
 
-The entries' slugs are `haven-city-new-dawn-1`, `haven-city-new-dawn-2-breath-of-peace` and
-`haven-city-new-dawn-3-praxis-invasion`: the Mods menu sorts its entries by slug with `string<=?`,
-which calls a string that is the start of another equal to it, so a bare `haven-city-new-dawn` came
-last or first by chance (Lisp wiki, `common.md`).
+The entries' slugs are `haven-city-new-dawn-1` and `haven-city-new-dawn-2-breath-of-peace`: the Mods
+menu sorts its entries by slug with `string<=?`, which calls a string that is the start of another
+equal to it, so a bare `haven-city-new-dawn` came last or first by chance (Lisp wiki, `common.md`).
 
 | Mode | Enabled switches on | Its options |
 |---|---|---|
 | New Dawn | Jak 2's world, its warps and time gates | War between KG and FF, Warp to Haven City (Jak 2), Time of day (Jak 2) |
-| Breath of Peace | Jak 2's blue Hellcats and guard bikes (3 of each, 5 from alert level 3) and the busier streets | Peace in Haven City, Jak 2 Alert System |
-| Praxis invasion | The invasion | Select conflict zones |
+| Breath of Peace | Jak 2's blue Hellcats and guard bikes (3 of each, 5 from alert level 3), the busier streets, Peace and the alert | Peace in Haven City, Jak 2 Alert System, Praxis Invasion, Select conflict zones |
+
+**Peace and the invasion together.** Peace keeps the Freedom League and the citizens out of each
+other's way in the whole city; the invasion puts the conflict zones at war all the same, so with both
+on the zones fight and the rest of the city stays at peace. The peace's watch leaves the flying
+turrets alone while the invasion is on, and its aliases of Jak 3's attacker types follow the
+invasion (`patch-aliases`).
+
+**Red ships.** With the invasion on, Breath of Peace adds 3 red Hellcats and 3 red guard bikes to its
+blue ones (`MOD_HAVEN_CITY_BREATH_OF_PEACE_HELLCATS_RED`). A pooled ship takes its side once, at
+`init-rbody-control!`: `pki-ship-pick-red?` (`praxis-kg-invasion.gc`) gives red to every other ship
+of each kind, and the ship keeps that skeleton (`bop-hellcat-red`, `bop-guard-bike-red`, the blue
+models recolored by `models.jsonc`, in `CTYPESA`) and its pilot (`skel-pki-kg-red`, a Krimzon Guard).
+`pki-wake-ok?` wakes a red ship in a conflict zone only, and there wakes the side with fewer ships
+awake first.
+
+| | Red ship | Blue ship |
+|---|---|---|
+| Attacker type in Jak 3's attack controller | 13 (`PKI_TARGET_PRAXIS`), citizens ignored (`red-hatred`) | 4, a guard |
+| Fights | Jak, the Freedom League's guards and its blue ships | The red ships and the Krimzon Guard |
+| Under attack by Jak | Hunts him (`red-angry`) | Jak 2's alert, as before |
+| Thief knocked off | No alert, its Krimzon Guard pilot vanishes (`vehicle-rider.gc`) | The squad's alert on Jak |
+
+A ship registers in the attack controller each frame it flies itself and the invasion is on
+(`ship-foe`), and leaves it when it lands, boards, dies or the invasion ends (`ship-release`). The
+controller picks its enemy; the ship follows it as its foe (`foe?`) while Jak 2's alert is quiet, and
+drops it (`ship-drop-foe`, ending its pursuit) when the enemy goes. Jak 3's controller holds 64
+attackers; the Krimzon Guard and the ships filled it, and a citizen given none crashed on it, so the
+mod raises it to 128 (`cty-attack-controller.gc`, `og:praxis-kg-invasion`).
+
+**A stolen ship raises the alert.** Jak taking a guard ship knocks its pilot off (`target-pilot.gc`),
+and the pilot asks the squad for an alert on Jak (`squad-control-method-18`, `vehicle-rider.gc`).
+Jak 3's squad tells only its ships (`'alert-begin`); the guards on foot follow Jak 2's alert of
+Breath of Peace. So the ships answer `'alert-begin` only while that alert is on, and the alert is on
+by default: the ships and the guards then hunt Jak together.
 
 **Each mode keeps to its own city.** Every hook asks its mode first:
 
@@ -821,11 +856,11 @@ No vehicle type maps to the guard bike's traffic type, so `traffic-object-spawn`
 (`traffic-manager.gc`) has a `guard-bike` case calling the mode.
 
 **Models in the guards' level.** `CTYPESA`, the borrow level of Jak 3's guards, carries the war's
-models, the invasion's and Breath of Peace's Hellcat and guard bike, largest first (`ctypesa.gd`): about 2.6 MB of
+models, the invasion's and Breath of Peace's Hellcats and guard bikes (blue and red), largest first (`ctypesa.gd`): about 2.6 MB of
 its 4.2 MB slot (`DEBUG_LEVEL_HEAP_MULT` 10). The jetpack guards of both modes are in `CTYPESC`.
 
 **Tests.** Each mode keeps its scenarios ([`haven_city_new_dawn_smoke.gc`](haven_city_new_dawn_smoke.gc),
 [`haven-city-breath-of-peace_smoke.gc`](haven-city-breath-of-peace_smoke.gc),
 [`praxis-kg-invasion_smoke.gc`](praxis-kg-invasion_smoke.gc)); the [test notebook](haven_city_new_dawn_tests.md)
-gives each mode's results next to the standalone mod's, and a scenario of the merged menu and the
-modes' places (`merged`).
+gives each mode's results next to the standalone mod's, the merged menu (`merged`), a stolen ship
+(`stolen-ship`, scenario 13) and the red ships against the blue (`red-vs-blue`, scenario 14).

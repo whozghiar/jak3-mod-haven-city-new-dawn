@@ -859,22 +859,32 @@ the mod's page isn't in the menu."
   )
 
 (defbehavior smoke-merged-menu-shots process ()
-  "Open the Mods menu and each of the mod's three entries in turn (New Dawn, Breath of Peace, Praxis
-Invasion): take smoke-menu-new-dawn, smoke-menu-peace and smoke-menu-invasion; close the menu."
+  "Open the Mods menu and each of the mod's two entries in turn (New Dawn, Breath of Peace): take
+smoke-menu-new-dawn and smoke-menu-peace, then Breath of Peace's conflict zones (its fifth entry,
+the invasion on): smoke-menu-zones; close the menu."
   (mods-menu-spawn!)
   (smoke-wait 0.5)
   (mods-menu-open!)
   (smoke-wait 1.0)
   (let ((menu (the-as popup-menu (ppointer->process *mods-popup-menu*))))
     (when menu
-      (dotimes (k 3)
-        (let ((idx (smoke-menu-index (case k ((0) "Haven City: New Dawn") ((1) "Breath of Peace") (else "Praxis Invasion")))))
+      (dotimes (k 2)
+        (let ((idx (smoke-menu-index (if (zero? k) "Haven City: New Dawn" "Breath of Peace"))))
           (when (>= idx 0)
             (set! (-> menu menu-states 0 entry-index) idx)
             (confirm! menu)
             (smoke-wait 1.0)
-            (smoke-shot (case k ((0) "menu-new-dawn") ((1) "menu-peace") (else "menu-invasion")))
+            (smoke-shot (if (zero? k) "menu-new-dawn" "menu-peace"))
             (smoke-wait 1.0)
+            (when (= k 1)
+              (move-down! menu 4)
+              (confirm! menu)
+              (smoke-wait 1.0)
+              (smoke-shot "menu-zones")
+              (smoke-wait 1.0)
+              (back! menu)
+              (smoke-wait 0.5)
+              )
             (back! menu)
             (smoke-wait 0.5)
             )
@@ -883,6 +893,149 @@ Invasion): take smoke-menu-new-dawn, smoke-menu-peace and smoke-menu-invasion; c
       )
     )
   (mods-menu-close!)
+  (none)
+  )
+
+;; ----------------------------------------------------------------------------
+;; Breath of Peace's ships in the Praxis invasion (scenarios 13, 14)
+;; ----------------------------------------------------------------------------
+
+(deftype smoke-fleet (structure)
+  ((ships        int32 4)   ;; out now: Hellcat blue, Hellcat red, guard bike blue, guard bike red
+   (most         int32 4)   ;; the most seen of each
+   (red-pilots   int32)     ;; red ships whose pilot draws the Krimzon Guard (pki-kg-red)
+   (blue-pilots  int32)     ;; blue ships whose pilot draws the blue guard
+   (shots        int32 2)   ;; guard-shot rounds seen in flight (frames), from blue ships, from red ships
+   (on-jak       int32)     ;; guards out whose focus is Jak, now
+   (most-on-jak  int32)
+   (near-red     process)   ;; the red ship nearest Jak, now
+   (near-dist    float)
+   (near-blue    process)   ;; the blue ship nearest Jak, now
+   (blue-dist    float)
+   )
+  )
+
+(define *smoke-fleet* (new 'static 'smoke-fleet))
+
+(defun smoke-fleet-one ((p process-tree))
+  "iterate-process-tree callback: count one of Breath of Peace's ships out (by side and type, its
+pilot's look), a round one of them fired, or a guard out focusing Jak."
+  (when (type? p process)
+    (let* ((pp (the-as process p))
+           (sym (-> pp type symbol))
+           (c *smoke-fleet*)
+           )
+      (cond
+        ((and (or (= sym 'mod-haven-city-breath-of-peace-hellcat) (= sym 'mod-haven-city-breath-of-peace-bike))
+              (not (and (-> pp state) (= (-> pp state name) 'inactive)))
+              )
+         (let ((side (pki-ship-side pp)))
+           (when (>= side 0)
+             (+! (-> c ships (+ side (if (= sym 'mod-haven-city-breath-of-peace-bike) 2 0))) 1)
+             (let ((pilot (the-as process (ppointer->process (-> pp child)))))
+               (when pilot
+                 (if (and (= side PKI_SIDE_KG) (string= (pki-art-name pilot) "pki-kg-red-lod0"))
+                     (+! (-> c red-pilots) 1)
+                     )
+                 (if (and (= side PKI_SIDE_FF) (string= (pki-art-name pilot) "crimson-guard-lod0"))
+                     (+! (-> c blue-pilots) 1)
+                     )
+                 )
+               )
+             (let ((d (vector-vector-distance (-> (the-as process-drawable pp) root trans) (target-pos 0))))
+               (cond
+                 ((= side PKI_SIDE_KG)
+                  (when (or (not (-> c near-red)) (< d (-> c near-dist)))
+                    (set! (-> c near-red) pp)
+                    (set! (-> c near-dist) d)
+                    )
+                  )
+                 ((or (not (-> c near-blue)) (< d (-> c blue-dist)))
+                  (set! (-> c near-blue) pp)
+                  (set! (-> c blue-dist) d)
+                  )
+                 )
+               )
+             )
+           )
+         )
+        ((= sym 'guard-shot)
+         (let ((from (the-as process (ppointer->process (-> pp parent)))))
+           (when (and from
+                      (or (= (-> from type symbol) 'mod-haven-city-breath-of-peace-hellcat)
+                          (= (-> from type symbol) 'mod-haven-city-breath-of-peace-bike)
+                          )
+                      )
+             (case (pki-ship-side from)
+               ((PKI_SIDE_FF) (+! (-> c shots 0) 1))
+               ((PKI_SIDE_KG) (+! (-> c shots 1) 1))
+               )
+             )
+           )
+         )
+        ((and (= sym 'crimson-guard)
+              (not (focus-test? (the-as process-focusable pp) inactive dead))
+              *target*
+              (= (handle->process (-> (the-as enemy pp) focus handle)) *target*)
+              )
+         (+! (-> c on-jak) 1)
+         )
+        )
+      )
+    )
+  #f
+  )
+
+(defun smoke-fleet-count ()
+  "Count the ships out now (and raise the most seen), the rounds they fire and the guards on Jak."
+  (let ((c *smoke-fleet*))
+    (dotimes (i 4)
+      (set! (-> c ships i) 0)
+      )
+    (set! (-> c red-pilots) 0)
+    (set! (-> c blue-pilots) 0)
+    (set! (-> c on-jak) 0)
+    (set! (-> c near-red) #f)
+    (set! (-> c near-blue) #f)
+    (iterate-process-tree *active-pool* smoke-fleet-one *null-kernel-context*)
+    (dotimes (i 4)
+      (set! (-> c most i) (max (-> c most i) (-> c ships i)))
+      )
+    (set! (-> c most-on-jak) (max (-> c most-on-jak) (-> c on-jak)))
+    )
+  (none)
+  )
+
+;; The city squad (CWI's ff-squad-control, a squad-control): its alert state read by raw offsets,
+;; the type being unknown in GAME (alert-state at field offset 16, the basic's pointer 4 bytes in).
+(define-extern *ff-squad-control* basic)
+
+(defun smoke-print-alert ((tag string))
+  "Print the city squad's alert level and flags and whether its first target is Jak."
+  (when (and *ff-squad-control* (nonzero? *ff-squad-control*))
+    (let ((base (the-as int *ff-squad-control*)))
+      (format 0 "SMOKE alert ~S: level ~D, flags #x~X, target is Jak ~A, alarm ~A~%"
+              tag
+              (-> (the-as (pointer uint8) (+ base 13)) 0)
+              (-> (the-as (pointer uint8) (+ base 12)) 0)
+              (= (handle->process (-> (the-as (pointer handle) (+ base 68)) 0)) *target*)
+              (-> *game-info* wanted-flash)
+              )
+      )
+    )
+  (none)
+  )
+
+(defun smoke-fleet-reset ()
+  "Forget the most seen and the rounds counted."
+  (let ((c *smoke-fleet*))
+    (dotimes (i 4)
+      (set! (-> c most i) 0)
+      )
+    (set! (-> c shots 0) 0)
+    (set! (-> c shots 1) 0)
+    (set! (-> c most-on-jak) 0)
+    )
   (none)
   )
 
@@ -1269,16 +1422,17 @@ districts around him load and the ones he left unload as when he flies between t
      (smoke-menu-shots)
      )
     ((9)
-     ;; menu: three Mods menu entries in a row (New Dawn, Breath of Peace, Praxis Invasion); New
-     ;; Dawn's four entries greyed out while it is off; one mode at a time; New Dawn switched off in
-     ;; Jak 2's world brings Jak back to Jak 3's Freedom HQ
+     ;; menu: two Mods menu entries in a row (New Dawn, Breath of Peace, which holds the Praxis
+     ;; invasion); New Dawn's four entries greyed out while it is off; Breath of Peace's defaults
+     ;; (Peace and the alert on, the invasion off); one mode at a time; New Dawn switched off in Jak
+     ;; 2's world brings Jak back to Jak 3's Freedom HQ
      (let ((nd (smoke-menu-index "Haven City: New Dawn"))
            (bop (smoke-menu-index "Breath of Peace"))
            (pki (smoke-menu-index "Praxis Invasion"))
            )
        (format 0 "SMOKE Mods menu indices: New Dawn ~D, Breath of Peace ~D, Praxis Invasion ~D~%" nd bop pki)
-       (smoke-check "three entries in a row: New Dawn, Breath of Peace, Praxis Invasion"
-                    (and (>= nd 0) (= bop (+ nd 1)) (= pki (+ nd 2)))
+       (smoke-check "two entries in a row: New Dawn, Breath of Peace; no Praxis Invasion entry"
+                    (and (>= nd 0) (= bop (+ nd 1)) (< pki 0))
                     )
        )
      (let ((es (-> *mod-jak2-haven-city-menu* entries)))
@@ -1295,34 +1449,32 @@ districts around him load and the ones he left unload as when he flies between t
                     )
        )
      (let ((es (-> *mod-haven-city-breath-of-peace-menu* entries)))
-       (smoke-check "Breath of Peace's entries: Enabled, Peace, Alert"
-                    (and (= (-> es length) 3) (string= (-> es 0 label) "Enabled")
-                         (string= (-> es 1 label) "Peace in Haven City") (string= (-> es 2 label) "Jak 2 Alert System"))
+       (smoke-check "Breath of Peace's entries: Enabled, Peace, Alert, Praxis Invasion, Select conflict zones"
+                    (and (= (-> es length) 5) (string= (-> es 0 label) "Enabled")
+                         (string= (-> es 1 label) "Peace in Haven City") (string= (-> es 2 label) "Jak 2 Alert System")
+                         (string= (-> es 3 label) "Praxis Invasion") (string= (-> es 4 label) "Select conflict zones"))
                     )
-       (smoke-check "with Breath of Peace off, Peace and Alert are greyed out"
-                    (and ((-> es 1 entry-disabled?)) ((-> es 2 entry-disabled?)))
+       (smoke-check "with Breath of Peace off, its four other entries are greyed out"
+                    (and ((-> es 1 entry-disabled?)) ((-> es 2 entry-disabled?)) ((-> es 3 entry-disabled?)) ((-> es 4 entry-disabled?)))
                     )
+       ;; the menu's own Enabled flags (their on-confirm lambdas)
+       (smoke-step "one mode at a time")
+       ((-> es 0 on-confirm))
+       (smoke-check "Breath of Peace on: patrols, busier streets, Peace and the alert on, the invasion off"
+                    (and *mod-haven-city-breath-of-peace-enabled* *mod-haven-city-breath-of-peace-hellcats* *mod-haven-city-breath-of-peace-crowds*
+                         *mod-haven-city-breath-of-peace-peace* *mod-haven-city-breath-of-peace-alert* (not *mod-praxis-kg-invasion*))
+                    )
+       (smoke-check "the conflict zones greyed out while the invasion is off" ((-> es 4 entry-disabled?)))
+       ((-> es 3 on-confirm))
+       (smoke-check "Praxis Invasion on, the zones open" (and *mod-praxis-kg-invasion* (not ((-> es 4 entry-disabled?)))))
+       (smoke-merged-menu-shots)
+       ((-> *mod-jak2-haven-city-menu* entries 0 on-confirm))
+       (smoke-check "New Dawn on switches Breath of Peace and the invasion off"
+                    (and *mod-jak2-haven-city-enabled* (not *mod-haven-city-breath-of-peace-enabled*) (not *mod-praxis-kg-invasion*))
+                    )
+       ((-> es 0 on-confirm))
+       (smoke-check "Breath of Peace on switches New Dawn off" (and *mod-haven-city-breath-of-peace-enabled* (not *mod-jak2-haven-city-enabled*)))
        )
-     (let ((es (-> *mod-praxis-kg-invasion-menu* entries)))
-       (smoke-check "Praxis Invasion's entries: Enabled, Select conflict zones"
-                    (and (= (-> es length) 2) (string= (-> es 0 label) "Enabled") (string= (-> es 1 label) "Select conflict zones"))
-                    )
-       )
-     ;; the menu's own Enabled flags (their on-confirm lambdas)
-     (smoke-step "one mode at a time")
-     ((-> *mod-haven-city-breath-of-peace-menu* entries 0 on-confirm))
-     (smoke-check "Breath of Peace on: its patrols and busier streets on"
-                  (and *mod-haven-city-breath-of-peace-enabled* *mod-haven-city-breath-of-peace-hellcats* *mod-haven-city-breath-of-peace-crowds*)
-                  )
-     ((-> *mod-praxis-kg-invasion-menu* entries 0 on-confirm))
-     (smoke-check "Praxis Invasion on switches Breath of Peace off"
-                  (and *mod-praxis-kg-invasion* (not *mod-haven-city-breath-of-peace-enabled*) (not *mod-haven-city-breath-of-peace-hellcats*))
-                  )
-     ((-> *mod-jak2-haven-city-menu* entries 0 on-confirm))
-     (smoke-check "New Dawn on switches the invasion off" (and *mod-jak2-haven-city-enabled* (not *mod-praxis-kg-invasion*)))
-     ((-> *mod-haven-city-breath-of-peace-menu* entries 0 on-confirm))
-     (smoke-check "Breath of Peace on switches New Dawn off" (and *mod-haven-city-breath-of-peace-enabled* (not *mod-jak2-haven-city-enabled*)))
-     (smoke-merged-menu-shots)
      ;; New Dawn switched off from Jak 2's world: back to Jak 3's Freedom HQ
      (smoke-go #f "havenj2-start" 15.0)
      (smoke-step "New Dawn off in Jak 2's world")
@@ -1455,6 +1607,105 @@ districts around him load and the ones he left unload as when he flies between t
        )
      (smoke-check "the war glide ends without a crash, Jak still here" *target*)
      (mod-jak2-haven-city-set-war #f)
+     )
+    ((13)
+     ;; stolen-ship: Breath of Peace on (its defaults: Peace and the alert on); the pilot of the blue
+     ;; ship nearest Jak is knocked off as target-pilot.gc knocks a ship's riders off when Jak boards
+     ;; it ('knocked-off): the alert rises, the guards turn on Jak (their focus). (Boarding a parked
+     ;; ship with triangle was tried first: twice no alert, once no ship parked.)
+     ((-> *mod-haven-city-breath-of-peace-menu* entries 0 on-confirm))
+     (smoke-check "defaults: Peace and the alert on, the invasion off"
+                  (and *mod-haven-city-breath-of-peace-peace* *mod-haven-city-breath-of-peace-alert* (not *mod-praxis-kg-invasion*))
+                  )
+     (smoke-invulnerable #t)
+     (smoke-step "ctyport-start")
+     (start 'play (get-continue-by-name *game-info* "ctyport-start"))
+     (smoke-wait 25.0)
+     (smoke-fleet-reset)
+     (smoke-fleet-count)
+     (smoke-print-alert "before")
+     (smoke-check "no guard on Jak before the theft" (zero? (-> *smoke-fleet* on-jak)))
+     (let* ((ship (-> *smoke-fleet* near-blue))
+            (pilot (if ship (the-as process (ppointer->process (-> ship child))) (the-as process #f)))
+            )
+       (format 0 "SMOKE blue ship ~A at ~M, pilot ~A~%" (if ship (-> ship type symbol) #f) (-> *smoke-fleet* blue-dist) (if pilot (-> pilot type symbol) #f))
+       (smoke-step "knock its pilot off")
+       (if pilot
+           (send-event pilot 'knocked-off)
+           )
+       )
+     (dotimes (i 4)
+       (smoke-print-alert "after the theft")
+       (smoke-wait 0.5)
+       )
+     (smoke-rec-start "stolen")
+     (let ((t0 (-> *display* real-clock frame-counter)))
+       (while (< (- (-> *display* real-clock frame-counter) t0) (seconds 20))
+         (smoke-fleet-count)
+         (if (and *smoke-rec* (> (- (-> *display* real-clock frame-counter) t0) (seconds 10)))
+             (smoke-rec-stop)
+             )
+         (smoke-frame)
+         )
+       )
+     (if *smoke-rec*
+         (smoke-rec-stop)
+         )
+     (smoke-wait 0.2)
+     (smoke-shot "stolen-ship")
+     (smoke-print-alert "20 s later")
+     (format 0 "SMOKE after: guards on Jak at most ~D~%" (-> *smoke-fleet* most-on-jak))
+     (smoke-check "the alert is on (the red minimap pulse)" (-> *game-info* wanted-flash))
+     (smoke-check "guards turned on Jak" (> (-> *smoke-fleet* most-on-jak) 0))
+     (mod-haven-city-breath-of-peace-set-enabled #f)
+     )
+    ((14)
+     ;; red-vs-blue: Breath of Peace and the Praxis invasion on (every district a conflict zone), in
+     ;; the port: red and blue Hellcats and guard bikes out, the red ones flown by a Krimzon Guard,
+     ;; the ships of both sides firing (rounds in flight from each side's ships); a GIF and a still
+     ;; of a red ship
+     ((-> *mod-haven-city-breath-of-peace-menu* entries 0 on-confirm))
+     (mod-praxis-kg-invasion-set #t)
+     (smoke-invulnerable #t)
+     (smoke-step "ctyport-start")
+     (start 'play (get-continue-by-name *game-info* "ctyport-start"))
+     (smoke-wait 25.0)
+     (smoke-fleet-reset)
+     (let ((t0 (-> *display* real-clock frame-counter))
+           (shot? #f)
+           (most-red-pilots 0)
+           (most-blue-pilots 0)
+           )
+       (smoke-rec-start "red-vs-blue")
+       (while (< (- (-> *display* real-clock frame-counter) t0) (seconds 90))
+         (smoke-fleet-count)
+         (set! most-red-pilots (max most-red-pilots (-> *smoke-fleet* red-pilots)))
+         (set! most-blue-pilots (max most-blue-pilots (-> *smoke-fleet* blue-pilots)))
+         (if (and *smoke-rec* (> (- (-> *display* real-clock frame-counter) t0) (seconds 15)))
+             (smoke-rec-stop)
+             )
+         (when (and (not shot?) (not *smoke-rec*) (-> *smoke-fleet* near-red) (< (-> *smoke-fleet* near-dist) 122880.0))
+           (format 0 "SMOKE red ship at ~M, art ~S~%" (-> *smoke-fleet* near-dist) (smoke-art-name (-> *smoke-fleet* near-red)))
+           (smoke-shot "red-ship")
+           (set! shot? #t)
+           )
+         (smoke-frame)
+         )
+       (if *smoke-rec*
+           (smoke-rec-stop)
+           )
+       (let ((c *smoke-fleet*))
+         (format 0 "SMOKE ships at most: Hellcats blue ~D red ~D, guard bikes blue ~D red ~D; pilots red ~D blue ~D~%"
+                 (-> c most 0) (-> c most 1) (-> c most 2) (-> c most 3) most-red-pilots most-blue-pilots)
+         (format 0 "SMOKE rounds in flight (frames): from blue ships ~D, from red ships ~D~%" (-> c shots 0) (-> c shots 1))
+         (smoke-check "red ships out" (> (+ (-> c most 1) (-> c most 3)) 0))
+         (smoke-check "blue ships out" (> (+ (-> c most 0) (-> c most 2)) 0))
+         (smoke-check "the red ships flown by a Krimzon Guard" (> most-red-pilots 0))
+         (smoke-check "the blue ships fire (Jak raised no alert: at the Krimzon Guard)" (> (-> c shots 0) 0))
+         (smoke-check "the red ships fire" (> (-> c shots 1) 0))
+         )
+       )
+     (mod-haven-city-breath-of-peace-set-enabled #f)
      )
     )
   (smoke-invulnerable #f)

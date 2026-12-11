@@ -1,17 +1,17 @@
-# The Praxis invasion, a mode of Haven City: New Dawn for Jak 3's city — developer notes
+# The Praxis invasion, an option of Breath of Peace in Haven City: New Dawn — developer notes
 
-This document explains how the Praxis invasion mode works: its switch and zones, the Jak 2 models,
-the hooks in Jak 3's code, and how it was tested. The player guide is the root `README.md`. The
-feature began in Haven City: New Dawn as the war's second mode, was its own mod for a while (Praxis
-KG Invasion) and is part of New Dawn again; how the mod's modes share Jak 3's code, its menu and its
+This document explains how the Praxis invasion works: its switch and zones, the Jak 2 models, the
+hooks in Jak 3's code, and how it was tested. The player guide is the root `README.md`. The feature
+began in Haven City: New Dawn as the war's second mode, was its own mod for a while (Praxis KG
+Invasion) and is part of New Dawn again, as an option of its Breath of Peace mode; how the mod's modes share Jak 3's code, its menu and its
 tests is in the mod's developer guide,
 [`haven_city_new_dawn_readme.md`](haven_city_new_dawn_readme.md#10-the-modes-of-jak-3s-city).
 
 ## 1. What it does
 
-With the switch on (Mods menu, L3 + SELECT, **Praxis Invasion > Enabled**, then the districts in
-**Select conflict zones**, greyed out while the invasion is off), in Jak 3's city, at any point of
-the story:
+With the switch on (Mods menu, L3 + SELECT, **Breath of Peace > Enabled**, then **Praxis Invasion**,
+then the districts in **Select conflict zones**, greyed out while the invasion is off), in Jak 3's
+city, at any point of the story:
 
 - the faction praxis-kguard (Jak 2's red and yellow Krimzon Guards, and red jetpack guards) fights
   the Freedom League's blue guards and blue jetpack guards in the conflict zones;
@@ -19,7 +19,9 @@ the story:
   blue guard;
 - in a zone the two sides are all there is: no KG robot, spydroid, Metal Head or Wastelander comes
   out; outside the zones the city is Jak 3's;
-- no guard vehicle flies, of either side;
+- Breath of Peace's guard ships fly for both sides: three red Hellcats and three red guard bikes
+  with a Krimzon Guard pilot, in the zones only, against its blue ones (the mod's guide, 10); no troop
+  transport flies;
 - the citizens flee, and the Krimzon Guards attack them and Jak;
 - the fight music is Jak 2's music of the fight against Baron Praxis (Jak 2's `DANGER4.MUS`,
   `drill-baron.gc`'s `'danger4`) instead of Jak 3's `fight1`: copied from the player's Jak 2 disc to
@@ -29,16 +31,14 @@ the story:
 
 A Jak 3 mission in the city (a `task-manager` process) sets its own factions and units: the
 invasion steps aside until it ends. The switch is off at every boot; nothing changes while it is off.
-It is one of Haven City: New Dawn's three modes, one at a time: switching it on switches New Dawn and
-Breath of Peace off (Breath of Peace's peace would empty the city the invasion fights in), and
-switching either of those on switches it off. Its Mods menu entry's slug,
-`haven-city-new-dawn-3-praxis-invasion`, puts it after the two others.
+It is an option of Breath of Peace: greyed out while that mode is off, switched off with it. With
+Breath of Peace's peace on, the zones fight all the same and the rest of the city keeps the peace.
 
 ## 2. Files
 
 | File | Role |
 |---|---|
-| `goal_src/jak3/pc/features/praxis-kg-invasion.gc` (GAME) | Switch, zones, models' skeleton groups, looks and sides, every hook Jak 3's code calls, its entry of the Mods menu |
+| `goal_src/jak3/pc/features/praxis-kg-invasion.gc` (GAME) | Switch, zones, models' skeleton groups, looks and sides (the ships' too), every hook Jak 3's code calls; its menu entries are Breath of Peace's (`haven-city-breath-of-peace-menu.gc`) |
 | `goal_src/jak3/levels/city/war/pki-city.gc` (CWI) | The director: mission check, looks count, hatreds, citizens' panic; started by a wrapper of `traffic-manager-method-16` (which wraps the war's own wrapper, `hj2-war-city.gc`, linked before it). Left out of the DGO of New Dawn's Jak 2 city (the port manifest's `traffic.skip` list) |
 | `custom_assets/jak3/models/models.jsonc` | The six models' and the fight music's recipe for master-dev's `mod_models` |
 | `custom_assets/jak3/models/custom_levels/pki-*.glb` | The models `build-actor` reads |
@@ -120,7 +120,7 @@ answering like the stock code outside its own mode (the mod's guide, 10).
 
 | File | Hook | Purpose |
 |---|---|---|
-| `levels/city/traffic/citizen/guard.gc` | `pki-guard-skel-name`, `pki-guard-clips`, `pki-guard-type`, `pki-attacker-type`, `pki-guard-flags`, `pki-guard-activated` | Look, clips, weapon (no tazer), attack-controller type 13, yellow = dark guard, enemy mask |
+| `levels/city/traffic/citizen/guard.gc` | `pki-guard-skel-name`, `pki-guard-clips`, `pki-guard-type`, `pki-attacker-type`, `pki-guard-flags`, `pki-guard-activated`, `pki-kg?` | Look, clips, weapon (no tazer), attack-controller type 13, yellow = dark guard, enemy mask, no Breath of Peace alert raised by a Krimzon Guard |
 | `levels/city/protect/flying-turret.gc` | `pki-turret-skel-name`, `pki-unit-scale`, `pki-attacker-type`, `pki-hover-animate`, `pki-hover-nozzle!`, `pki-hover-sees?` | The jetpack guards on the turret code, and their sight of an enemy jetpack above them |
 | `levels/city/common/kg-squad-member.gc` | `pki-hover-hatred` | The jetpack guards' targets: the other side's jetpacks first, then its guards; Jak for a red one |
 | `levels/city/common/guard-rifle.gc`, `guard-grenade.gc`, `guard-states.gc` | `pki-melee-ok?`, `pki-reload-speed`, `pki-reload-break-ok?` | Rifle butt for Jak only, faster reload, no same-frame state loop |
@@ -129,9 +129,12 @@ answering like the stock code outside its own mode (the mod's guide, 10).
 | `levels/city/traffic/traffic-manager.gc`, `traffic-engine.gc` | `pki-want-count`, `pki-spawn-ok?`, `pki-get-from-inactive` (`pki-wake-ok?`) | Pools, types allowed in a zone, which sleeping unit goes out where |
 | `levels/wascity/cty-faction.gc` | `pki-permission`, `pki-fight-music` | Spawn permissions in a zone, fight music |
 | `levels/wascity/traffic-util.gc` | `pki-cell-dist` | Guards woken from further away and kept off screen longer |
+| `levels/city/traffic/vehicle/vehicle-rider.gc` | `pki-kg?` | A red ship's Krimzon Guard pilot knocked off raises no alert and vanishes |
+| `levels/wascity/cty-attack-controller.gc` | none | 128 attackers instead of 64: the Krimzon Guard and the ships filled the 64, and a citizen given no slot crashed |
 
 The faction praxis-kguard is attack-controller target type 13, free in Jak 3's table of 17 types;
-`pki-hatred-set!` (`pki-city.gc`) adds its three hatred entries.
+`pki-hatred-set!` (`pki-city.gc`) adds its three hatred entries. A red ship registers as type 13 too,
+with a callback that leaves the citizens out.
 
 ## 6. Tests
 

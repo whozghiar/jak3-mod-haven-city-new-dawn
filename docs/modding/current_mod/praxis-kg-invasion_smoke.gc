@@ -682,9 +682,9 @@ a continue point of Jak 3's city and wait settle seconds for its traffic."
   )
 
 (defbehavior smoke-menu-shot process ()
-  "Open the Mods menu (the process mods-menu-update would spawn), go into the mod's page, take
-smoke-mods-menu, then into its zones and take smoke-menu-zones; close the menu. Prints a FAIL when
-the mod's page isn't in the menu."
+  "Open the Mods menu (the process mods-menu-update would spawn), go into Breath of Peace's page, which
+holds the invasion, take smoke-mods-menu, then into its zones and take smoke-menu-zones; close the
+menu. Prints a FAIL when the page isn't in the menu."
   (mods-menu-spawn!)
   (smoke-wait 0.5)
   (mods-menu-open!)
@@ -693,7 +693,7 @@ the mod's page isn't in the menu."
         (idx -1)
         )
     (dotimes (i (-> *mods-menu-items* length))
-      (if (string= (-> *mods-menu-items* i label) "Haven City: New Dawn")
+      (if (string= (-> *mods-menu-items* i label) "Breath of Peace")
           (set! idx i)
           )
       )
@@ -702,14 +702,10 @@ the mod's page isn't in the menu."
       (set! (-> menu menu-states 0 entry-index) idx)
       (confirm! menu)
       (smoke-wait 1.0)
-      ;; the invasion's page: the 6th entry of Haven City: New Dawn's, which this mode is part of now
-      (move-down! menu 5)
-      (confirm! menu)
-      (smoke-wait 1.0)
       (smoke-shot "mods-menu")
       (smoke-wait 1.0)
-      ;; the zones: the page's second entry
-      (move-down! menu 1)
+      ;; the zones: the page's 5th entry (Enabled, Peace, Alert, Praxis Invasion, Select conflict zones)
+      (move-down! menu 4)
       (confirm! menu)
       (smoke-wait 1.0)
       (smoke-shot "menu-zones")
@@ -953,8 +949,10 @@ the mod's page isn't in the menu."
      (smoke-wait 1.0)
      )
     ((5)
-     ;; menu: the mod's page of the Mods menu and its zones, invasion off, where save slot 1 is
-     (mod-praxis-kg-invasion-set #f)
+     ;; menu: Breath of Peace's page of the Mods menu and its zones, the invasion on (the zones are
+     ;; greyed out while it is off), where save slot 1 is
+     (mod-haven-city-breath-of-peace-set-enabled #t)
+     (mod-praxis-kg-invasion-set #t)
      (smoke-wait 3.0)
      (smoke-menu-shot)
      )

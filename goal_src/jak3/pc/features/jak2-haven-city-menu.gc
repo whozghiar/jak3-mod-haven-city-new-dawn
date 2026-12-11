@@ -31,10 +31,10 @@
   Freedom HQ (mod-jak2-haven-city-set-enabled). The traffic, its Hellcats and guard bikes, and Jak
   2's alert are always on in Jak 2's levels (jak2-haven-city-world.gc).
 
-  The two modes of Jak 3's own city merged into this mod are entries of the Mods menu of their own,
-  registered under slugs that sort after this one: Breath of Peace (haven-city-breath-of-peace-menu.gc)
-  and the Praxis invasion (praxis-kg-invasion.gc). One of the three runs at a time: switching one on
-  switches the other two off.
+  The mode of Jak 3's own city merged into this mod, Breath of Peace, with the Praxis invasion among
+  its options, is an entry of the Mods menu of its own (haven-city-breath-of-peace-menu.gc),
+  registered under a slug that sorts after this one. One of the two runs at a time: switching one on
+  switches the other off.
 
 |#
 
@@ -47,10 +47,8 @@
 ;; defined in jak2-haven-city-war.gc, which GAME loads after this file
 (define-extern *mod-jak2-haven-city-war* symbol)
 (define-extern mod-jak2-haven-city-set-war (function symbol none))
-;; the two modes of Jak 3's city (haven-city-breath-of-peace-menu.gc, praxis-kg-invasion.gc), which
-;; GAME loads after this file
+;; the mode of Jak 3's city (haven-city-breath-of-peace-menu.gc), which GAME loads after this file
 (define-extern mod-haven-city-breath-of-peace-set-enabled (function symbol none))
-(define-extern mod-praxis-kg-invasion-set (function symbol none))
 
 ;; The mod's flags are the shared popup-menu-flag: a disabled one is drawn grey and ignores a
 ;; confirm (pc/util/popup-menu.gc); their on-confirm lambdas also check the mod's switch.
@@ -99,14 +97,13 @@ cycle, any negative hour)."
     :entries (new 'static 'boxed-array :type popup-menu-entry
       ;; the mod's switch: the Freedom HQ's time gate and the entries below (each greyed out while the
       ;; mod is off, an entry-disabled? lambda: a static field can't name a function). Switching it on
-      ;; switches Breath of Peace and the Praxis invasion off: one mode at a time.
+      ;; switches Breath of Peace off, with its Praxis invasion: one mode at a time.
       (new 'static 'popup-menu-flag :label "Enabled"
            :is-toggled? (lambda () *mod-jak2-haven-city-enabled*)
            :on-confirm (lambda ()
-                         (when (not *mod-jak2-haven-city-enabled*)
-                           (mod-haven-city-breath-of-peace-set-enabled #f)
-                           (mod-praxis-kg-invasion-set #f)
-                           )
+                         (if (not *mod-jak2-haven-city-enabled*)
+                             (mod-haven-city-breath-of-peace-set-enabled #f)
+                             )
                          (mod-jak2-haven-city-set-enabled (not *mod-jak2-haven-city-enabled*))
                          (none)
                          )

@@ -23,6 +23,7 @@
 (define-extern pki-guard-activated (function process none))
 (define-extern pki-guard-clips (function process-drawable none))
 (define-extern pki-guard-type (function process int int))
+(define-extern pki-kg? (function process symbol))
 
 ;; DECOMP BEGINS
 
@@ -2083,8 +2084,9 @@
       (when v1-4
         (when (= (-> v1-4 type) target)
           ;; MOD haven-city-breath-of-peace -- Jak 2: any attack on a guard raises the city alert to 1
-          ;; (in Jak 3's city alone: New Dawn's Jak 2 city links this file too and has its own alert)
-          (if (and *mod-haven-city-breath-of-peace-alert* (mod-haven-city-breath-of-peace-city?))
+          ;; (in Jak 3's city alone: New Dawn's Jak 2 city links this file too and has its own alert),
+          ;; but not on a Krimzon Guard of the invasion, the Freedom League's foe
+          (if (and *mod-haven-city-breath-of-peace-alert* (mod-haven-city-breath-of-peace-city?) (not (pki-kg? this)))
               (citizen-method-210 this 1 v1-4)
               )
           (when (time-elapsed? (-> this last-player-attack-time) (seconds 0.5))

@@ -9,13 +9,16 @@
 
   praxis-kg-invasion.gc -- Praxis KG Invasion (GAME): Jak 2's Krimzon Guard invades Jak 3's city.
 
-  A Mods menu switch (*mod-praxis-kg-invasion*, off at every boot): in Jak 3's city, at any point of
-  the story, the faction praxis-kguard (Jak 2's red and yellow Krimzon Guards, and red jetpack
-  guards) fights the Freedom League's blue guards and blue jetpack guards in the conflict zones
+  An option of Breath of Peace in the Mods menu (*mod-praxis-kg-invasion*, off at every boot; the
+  menu and its zones are in haven-city-breath-of-peace-menu.gc): in Jak 3's city, at any point of
+  the story, the faction praxis-kguard (Jak 2's red and yellow Krimzon Guards, red jetpack guards,
+  and Jak 2's Hellcats and guard bikes in their own red) fights the Freedom League's blue guards,
+  blue jetpack guards and Breath of Peace's blue Hellcats and guard bikes in the conflict zones
   chosen in the menu (every district of the city by default: *mod-praxis-kg-invasion-zones*). In a
   zone the two sides are all there is (no KG robot, Metal Head or Wastelander comes out), elsewhere
-  Jak 3's city is as it is.
-  No ship flies, of either side. While the two sides fight near Jak, the city plays Jak 2's music of
+  Jak 3's city is as Breath of Peace makes it.
+  The ships of each side are half of Breath of Peace's pools (haven-city-breath-of-peace.gc, the
+  ships' code and their fight): a red ship flies in a zone only. While the two sides fight near Jak, the city plays Jak 2's music of
   the fight against Baron Praxis (Jak 2's DANGER4.MUS, copied from the player's disc as
   custom_assets/jak3/music/PKIDANG4.MUS: 'pkidang4) instead of Jak 3's fight music (fight1). A Jak 3 mission in the
   city sets its own factions and units: the invasion steps aside until it ends.
@@ -31,7 +34,8 @@
   The city part (counts, hatreds, panic) is levels/city/war/pki-city.gc, linked with the traffic in
   Jak 3's city (CWI).
 
-  Taken from the mod Haven City: New Dawn, where it was the war's second mode.
+  Taken from the mod Haven City: New Dawn, where it was the war's second mode; a mode of New Dawn of
+  its own after that, now an option of Breath of Peace.
 
 |#
 
@@ -39,7 +43,8 @@
 
 ;; Switch ////////////////////////////////////////////////////////////////////////////////////////
 
-;; The invasion, set by the Mods menu (below). Off at every boot.
+;; The invasion, set by Breath of Peace's Mods menu (haven-city-breath-of-peace-menu.gc). Off at every
+;; boot.
 (define *mod-praxis-kg-invasion* #f)
 
 ;; The conflict zones, one bit per district of Jak 3's city (PKI_ZONE_*), every one by default.
@@ -59,12 +64,15 @@
   "What the invasion knows of the game. mission?: a Jak 3 mission runs in Jak 3's city (a
 task-manager process), set by pki-update-mission!. where-time: the frame (the real clock's frame
 counter) city? was last found for (pki-where!); city?: Jak 3's city (ctywide) is active. awake-ff,
-awake-kg: the guards of each side out on the street, counted every half second (pki-count-looks!)."
-  ((mission?    symbol)
-   (where-time  time-frame)
-   (city?       symbol)
-   (awake-ff    int32)
-   (awake-kg    int32)
+awake-kg: the guards of each side out on the street; awake-ff-ships, awake-kg-ships: the Hellcats
+and guard bikes of each side out in the air; all counted every half second (pki-count-looks!)."
+  ((mission?        symbol)
+   (where-time      time-frame)
+   (city?           symbol)
+   (awake-ff        int32)
+   (awake-kg        int32)
+   (awake-ff-ships  int32)
+   (awake-kg-ships  int32)
    )
   )
 
@@ -376,24 +384,78 @@ effects."
     )
   )
 
+;; Ships: Breath of Peace's Hellcats and guard bikes (haven-city-breath-of-peace.gc, CWI). During
+;; the invasion each new one of a pool takes the side with fewer live ships of its type (half each),
+;; Jak 2's red for the Krimzon Guard, Breath of Peace's blue for the Freedom League; its model tells
+;; its side afterwards (pki-ship-side).
+(defconstant PKI_SHIP_HELLCAT 0)
+(defconstant PKI_SHIP_BIKE 1)
+
+;; Live ships of each type and side: Hellcat blue, Hellcat red, guard bike blue, guard bike red
+;; (index: 2 x PKI_SHIP_* + PKI_SIDE_*).
+(define *pki-ships* (new 'static 'array int32 4 0 0 0 0))
+
+(defun pki-ship-side ((proc process))
+  "The side of one of Breath of Peace's Hellcats or guard bikes, by its model: PKI_SIDE_KG for a red
+one (bop-hellcat-red, bop-guard-bike-red), PKI_SIDE_FF for a blue one, PKI_SIDE_NONE for anything
+else. No side effects."
+  (let ((name (pki-art-name proc)))
+    (cond
+      ((or (string= name "bop-hellcat-red-lod0") (string= name "bop-guard-bike-red-lod0"))
+       PKI_SIDE_KG
+       )
+      ((or (string= name "bop-hellcat-blue-lod0") (string= name "bop-guard-bike-blue-lod0"))
+       PKI_SIDE_FF
+       )
+      (else
+        PKI_SIDE_NONE
+        )
+      )
+    )
+  )
+
+(defun pki-ship-pick-red? ((kind int))
+  "Called by Breath of Peace's Hellcat and guard bike (kind: PKI_SHIP_HELLCAT or PKI_SHIP_BIKE) as its
+process is made, before it takes its model: #t for a red ship (the Krimzon Guard's). During the
+invasion, the side with fewer live ships of that type (the blue one on a tie), counted as live at
+once (a pool makes several ships in one frame); #f out of the invasion. Side effect: *pki-ships*."
+  (let ((blue (* 2 kind))
+        (red? #f)
+        )
+    (when (pki-on?)
+      (set! red? (< (-> *pki-ships* (+ blue 1)) (-> *pki-ships* blue)))
+      (+! (-> *pki-ships* (if red? (+ blue 1) blue)) 1)
+      )
+    red?
+    )
+  )
+
 (defun pki-reset-looks! ()
-  "No live unit of any look: the pools are about to be made again (invasion switched, traffic
-restarted). Returns nothing."
+  "No live unit of any look, nor ship of any side: the pools are about to be made again (invasion
+switched, traffic restarted). Returns nothing."
   (dotimes (i PKI_LOOK_COUNT)
     (set! (-> *pki-looks* i) 0)
+    )
+  (dotimes (i 4)
+    (set! (-> *pki-ships* i) 0)
     )
   (none)
   )
 
 (defun pki-count-looks! ()
-  "Count the live guards and jetpack guards of each look into *pki-looks*, and the guards of each side
-out on the street. Called by the director in its own process (pki-city.gc), never from a unit's
-init. Returns nothing."
+  "Count the live guards and jetpack guards of each look into *pki-looks*, the live ships of each type
+and side into *pki-ships*, and the guards and ships of each side out on the street or in the air.
+Called by the director in its own process (pki-city.gc), never from a unit's init. Returns nothing."
   (dotimes (i PKI_LOOK_COUNT)
     (set! (-> *pki-looks* i) 0)
     )
+  (dotimes (i 4)
+    (set! (-> *pki-ships* i) 0)
+    )
   (set! (-> *pki-state* awake-ff) 0)
   (set! (-> *pki-state* awake-kg) 0)
+  (set! (-> *pki-state* awake-ff-ships) 0)
+  (set! (-> *pki-state* awake-kg-ships) 0)
   (iterate-process-tree
     *active-pool*
     (lambda ((p process))
@@ -410,6 +472,20 @@ init. Returns nothing."
                 (+! (-> *pki-state* awake-kg) 1)
                 (+! (-> *pki-state* awake-ff) 1)
                 )
+            )
+          )
+        ;; Breath of Peace's ships (their types are CWI's: told by name)
+        (when (or (= sym 'mod-haven-city-breath-of-peace-hellcat) (= sym 'mod-haven-city-breath-of-peace-bike))
+          (let ((side (pki-ship-side p)))
+            (when (>= side 0)
+              (+! (-> *pki-ships* (+ side (if (= sym 'mod-haven-city-breath-of-peace-bike) 2 0))) 1)
+              (when (not (focus-test? (the-as process-focusable p) inactive dead))
+                (if (= side PKI_SIDE_KG)
+                    (+! (-> *pki-state* awake-kg-ships) 1)
+                    (+! (-> *pki-state* awake-ff-ships) 1)
+                    )
+                )
+              )
             )
           )
         )
@@ -867,13 +943,13 @@ camera turns. No side effects."
   "How many units of traffic type kind the city keeps (traffic-manager.gc traffic-manager-method-22,
 from the faction manager's spawn levels, and traffic-engine.gc activate-one-vehicle): stock while
 the invasion is off. During the invasion: pools for both sides' guards and the jetpack guards, and
-no guard vehicle (no Freedom League ship flies, nor any of Praxis's); the rest stock, which the
-conflict zones keep out of them (pki-spawn-ok?)."
+no troop transport; the Hellcats and guard bikes are Breath of Peace's (its counts, both sides); the
+rest stock, which the conflict zones keep out of them (pki-spawn-ok?)."
   (if (pki-on?)
       (case (the-as traffic-type kind)
         (((traffic-type guard-a)) (max stock PKI_GUARDS))
         (((traffic-type flying-turret)) (max stock PKI_TURRETS))
-        (((traffic-type guard-bike) (traffic-type guard-car) (traffic-type guard-transport)) 0)
+        (((traffic-type guard-transport)) 0)
         (else stock)
         )
       stock
@@ -883,9 +959,10 @@ conflict zones keep out of them (pki-spawn-ok?)."
 (defun pki-spawn-ok? ((kind int) (territory int))
   "Called by traffic-engine.gc activate-one-vehicle (which picks the type to send out next) and
 activate-by-type, before Jak 3's faction check: may a unit of traffic type kind go out on a street of
-territory (nav-territory-type)? In a conflict zone only the two sides' guards (guard-a), the jetpack
-guards (flying-turret) and the citizens: no KG robot, spydroid, Metal Head nor Wastelander. #t
-everywhere else, and while the invasion is off. No side effects."
+territory (nav-territory-type)? In a conflict zone no KG robot, spydroid, Metal Head, Wastelander nor
+KG pickup: the two sides' guards, jetpack guards and ships (pki-wake-ok? picks their side), the
+citizens and the city's cars go out. #t everywhere else, and while the invasion is off. No side
+effects."
   (or (not (pki-zone? territory))
       (case (the-as traffic-type kind)
         (((traffic-type roboguard)
@@ -908,10 +985,11 @@ everywhere else, and while the invasion is off. No side effects."
   "Called by traffic-engine.gc pki-get-from-inactive for each sleeping unit of traffic type kind the
 traffic could send out on a street of territory (nav-territory-type, -1: none known): may proc go
 out there? It asks twice: first (first? #t) for the unit it would rather send, then for any unit
-allowed. During the invasion the pools hold both sides (pki-guard-skel-name, pki-turret-skel-name):
-a guard of either side in a conflict zone (pki-zone?), first the side with fewer guards out
-(awake-ff, awake-kg), only a Freedom League guard elsewhere; a jetpack guard in a zone, only a stock
-flying turret elsewhere. #t for any other unit, street or time. No side effects."
+allowed. During the invasion the pools hold both sides (pki-guard-skel-name, pki-turret-skel-name,
+pki-ship-pick-red?): a guard of either side in a conflict zone (pki-zone?), first the side with
+fewer guards out (awake-ff, awake-kg), only a Freedom League guard elsewhere; a Hellcat or guard bike
+the same way (awake-ff-ships, awake-kg-ships: a red ship flies in a zone only); a jetpack guard in a
+zone, only a stock flying turret elsewhere. #t for any other unit, street or time. No side effects."
   (cond
     ((or (not proc) (< territory 0) (not (pki-on?)))
      #t
@@ -926,6 +1004,21 @@ flying turret elsewhere. #t for any other unit, street or time. No side effects.
          )
        (else
          #t
+         )
+       )
+     )
+    ((or (= kind (the-as int (traffic-type guard-car))) (= kind (the-as int (traffic-type guard-bike))))
+     (let ((side (pki-ship-side proc)))
+       (cond
+         ((not (pki-zone? territory))
+          (!= side PKI_SIDE_KG)
+          )
+         (first?
+           (= side (if (<= (-> *pki-state* awake-kg-ships) (-> *pki-state* awake-ff-ships)) PKI_SIDE_KG PKI_SIDE_FF))
+           )
+         (else
+           #t
+           )
          )
        )
      )
@@ -962,74 +1055,3 @@ invasion, Jak 2's music of the fight against Baron Praxis ('pkidang4: Jak 2's DA
 game.gp copies from custom_assets/jak3/music), else stock. No side effects."
   (if (pki-on?) 'pkidang4 stock)
   )
-
-;; Mods menu /////////////////////////////////////////////////////////////////////////////////////
-
-(defmacro mod-praxis-kg-invasion-zone-flag (label zone)
-  "A Mods menu choice of a conflict zone (PKI_ZONE_*): checked while the zone is one, a confirm makes
-it one or no longer one."
-  `(new 'static 'popup-menu-flag :label ,label
-        :is-toggled? (lambda () (logtest? *mod-praxis-kg-invasion-zones* (ash 1 ,zone)))
-        :on-confirm (lambda ()
-                      (mod-praxis-kg-invasion-set-zones (logxor *mod-praxis-kg-invasion-zones* (ash 1 ,zone)))
-                      (none)
-                      )
-        )
-  )
-
-;; the other two modes of Haven City: New Dawn (jak2-haven-city-world.gc, haven-city-breath-of-peace-menu.gc)
-(define-extern *mod-jak2-haven-city-enabled* symbol)
-(define-extern mod-jak2-haven-city-set-enabled (function symbol none))
-(define-extern mod-haven-city-breath-of-peace-set-enabled (function symbol none))
-
-(define *mod-praxis-kg-invasion-menu*
-  (new 'static 'popup-menu-submenu :label "Praxis Invasion"
-    :entries (new 'static 'boxed-array :type popup-menu-entry
-      ;; switching the invasion on switches New Dawn (Jak 2's world, which brings Jak back to Jak 3's
-      ;; city if he is in it) and Breath of Peace off: one mode at a time
-      (new 'static 'popup-menu-flag :label "Enabled"
-           :is-toggled? (lambda () *mod-praxis-kg-invasion*)
-           :on-confirm (lambda ()
-                         (when (not *mod-praxis-kg-invasion*)
-                           (if *mod-jak2-haven-city-enabled*
-                               (mod-jak2-haven-city-set-enabled #f)
-                               )
-                           (mod-haven-city-breath-of-peace-set-enabled #f)
-                           )
-                         (mod-praxis-kg-invasion-set (not *mod-praxis-kg-invasion*))
-                         (none)
-                         )
-           )
-      (new 'static 'popup-menu-submenu :label "Select conflict zones"
-        :entry-disabled? (lambda () (not *mod-praxis-kg-invasion*))
-        :entries (new 'static 'boxed-array :type popup-menu-entry
-          ;; every district at once, or none
-          (new 'static 'popup-menu-flag :label "Whole city"
-               :is-toggled? (lambda () (= *mod-praxis-kg-invasion-zones* PKI_ZONE_ALL))
-               :on-confirm (lambda ()
-                             (mod-praxis-kg-invasion-set-zones (if (= *mod-praxis-kg-invasion-zones* PKI_ZONE_ALL) 0 PKI_ZONE_ALL))
-                             (none)
-                             )
-               )
-          (mod-praxis-kg-invasion-zone-flag "Port" 0)
-          (mod-praxis-kg-invasion-zone-flag "Port, Metal Head border" 1)
-          (mod-praxis-kg-invasion-zone-flag "Industrial Section A" 2)
-          (mod-praxis-kg-invasion-zone-flag "Industrial Section B" 3)
-          (mod-praxis-kg-invasion-zone-flag "Slums A" 4)
-          (mod-praxis-kg-invasion-zone-flag "Slums B" 5)
-          (mod-praxis-kg-invasion-zone-flag "Slums C" 6)
-          (mod-praxis-kg-invasion-zone-flag "Genc" 7)
-          (mod-praxis-kg-invasion-zone-flag "Metal Head city" 8)
-          )
-        )
-      )
-    )
-  )
-
-(defun mod-praxis-kg-invasion-build-menu ()
-  "Return the invasion's entry for the Mods menu. Called on every rebuild."
-  (the-as popup-menu-entry *mod-praxis-kg-invasion-menu*)
-  )
-
-;; its slug sorts after New Dawn's (haven-city-new-dawn-1) and Breath of Peace's
-(mods-menu-register "haven-city-new-dawn-3-praxis-invasion" mod-praxis-kg-invasion-build-menu)

@@ -22,7 +22,9 @@
   "hj2-transport-blue-ag.go"    ;; 6432, added
   "shield-sphere-distort-ag.go" ;; 5680
   "bop-hellcat-blue-ag.go"      ;; 3360, added (Breath of Peace)
+  "bop-hellcat-red-ag.go"       ;; 3360, added (Breath of Peace, Praxis invasion)
   "shield-sphere-ag.go"         ;; 3168
   "bop-guard-bike-blue-ag.go"   ;; 2640, added (Breath of Peace)
+  "bop-guard-bike-red-ag.go"    ;; 2640, added (Breath of Peace, Praxis invasion)
   "ctypesa.go"
  ))
