@@ -1697,7 +1697,7 @@
                (the-as language-enum (-> (the-as (inline-array game-save-tag) v1-0) 0 user-uint64))
                )
          )
-        ;; og:preserve-this og:jak2-haven-city the subtitle and audio languages come from pc-settings
+        ;; og:preserve-this the subtitle and audio languages come from pc-settings
         ;; (subtitle-language, game-language): a save made in another language no longer switches
         ;; the voices and subtitles to it when it loads.
         ; (((game-save-elt subtitle-language))
