@@ -4,9 +4,10 @@
 ;; name: haven-city-breath-of-peace-menu.gc
 ;; dgos: GAME
 ;;
-;; Haven City: Breath of Peace -- GAME-resident half of the mode: the four Mods-menu toggles
-;; ([L3 + SELECT] > Mods > Haven City: New Dawn > Breath of Peace (Jak 3's city)) and the data the city
-;; code points the game at. This mode was its own mod; it is now part of Haven City: New Dawn.
+;; Haven City: Breath of Peace -- GAME-resident half of the mode: its Mods-menu entry
+;; ([L3 + SELECT] > Mods > Breath of Peace: Enabled, Peace in Haven City, Jak 2 Alert System) and the
+;; data the city code points the game at. This mode was its own mod; it is now part of Haven City:
+;; New Dawn, one of its three modes (one at a time: switching it on switches the other two off).
 ;;
 ;; Why this file is in GAME and not with the gameplay code (CWI, haven-city-breath-of-peace.gc):
 ;;   - the Mods menu must exist in every level, and a menu file must never be debug-only;
@@ -16,7 +17,9 @@
 ;;
 ;; The menu only flips flags. The city code reads them every frame and applies or undoes each
 ;; feature on its own (no CWI function is ever called from here, so nothing dangles when CWI unloads).
-;; Every feature ships OFF: with the four flags #f the game plays as stock.
+;; Every feature ships OFF: with the flags #f the game plays as stock. "Enabled" switches on the
+;; patrols of Jak 2's blue Hellcats and guard bikes and the busier streets; Peace and the alert are
+;; its options, greyed out while it is off.
 
 ;; ------------------------------------------------------------------------------------------------
 ;; Player toggles (read every frame by haven-city-breath-of-peace.gc)
@@ -30,11 +33,15 @@
 ;; Jak 2's alert system (wanted level 0-4, alert music, guards and Hellcats hunting Jak).
 (define *mod-haven-city-breath-of-peace-alert* #f)
 
-;; Freedom League Hellcat patrols in the city's air traffic.
+;; The mode's switch, "Enabled" (mod-haven-city-breath-of-peace-set-enabled sets the flags below).
+(define *mod-haven-city-breath-of-peace-enabled* #f)
+
+;; Patrols of Jak 2's Freedom League Hellcats and guard bikes, recolored blue, in the city's traffic.
+;; On while the mode is.
 (define *mod-haven-city-breath-of-peace-hellcats* #f)
 
 ;; Busier streets: more citizens (a larger share of them fat citizens) and more guards wherever the
-;; city already has some.
+;; city already has some. On while the mode is.
 (define *mod-haven-city-breath-of-peace-crowds* #f)
 
 ;; ------------------------------------------------------------------------------------------------
@@ -82,45 +89,70 @@ hooks call into it only while this returns #t. No side effect."
 ;; Mods menu
 ;; ------------------------------------------------------------------------------------------------
 
-;; the Praxis invasion (praxis-kg-invasion.gc, GAME, loaded after this file): its Peace and Invasion
-;; switches exclude each other, the invasion fights in the streets peace empties of Krimzon Guards
+;; the other two modes of Haven City: New Dawn, which GAME loads after this file (one mode at a time)
 (define-extern *mod-praxis-kg-invasion* symbol)
 (define-extern mod-praxis-kg-invasion-set (function symbol none))
+(define-extern *mod-jak2-haven-city-enabled* symbol)
+(define-extern mod-jak2-haven-city-set-enabled (function symbol none))
+
+(defun mod-haven-city-breath-of-peace-set-enabled ((on symbol))
+  "Switch the mode on (on: #t) or off (#f): the Hellcat and guard bike patrols and the busier streets
+follow it; off also switches Peace and the alert off. The city code follows the flags next frame.
+Returns nothing."
+  (set! *mod-haven-city-breath-of-peace-enabled* on)
+  (set! *mod-haven-city-breath-of-peace-hellcats* on)
+  (set! *mod-haven-city-breath-of-peace-crowds* on)
+  (when (not on)
+    (set! *mod-haven-city-breath-of-peace-peace* #f)
+    (set! *mod-haven-city-breath-of-peace-alert* #f)
+    )
+  (none)
+  )
 
 (define *mod-haven-city-breath-of-peace-menu*
-  (new 'static 'popup-menu-submenu :label "Breath of Peace (Jak 3's city)"
+  (new 'static 'popup-menu-submenu :label "Breath of Peace"
     :entries (new 'static 'boxed-array :type popup-menu-entry
-      ;; switching peace on switches the Praxis invasion off
+      ;; switching the mode on switches New Dawn (Jak 2's world, which brings Jak back to Jak 3's city
+      ;; if he is in it) and the Praxis invasion off
+      (new 'static 'popup-menu-flag :label "Enabled"
+           :is-toggled? (lambda () *mod-haven-city-breath-of-peace-enabled*)
+           :on-confirm (lambda ()
+                         (when (not *mod-haven-city-breath-of-peace-enabled*)
+                           (if *mod-jak2-haven-city-enabled*
+                               (mod-jak2-haven-city-set-enabled #f)
+                               )
+                           (mod-praxis-kg-invasion-set #f)
+                           )
+                         (mod-haven-city-breath-of-peace-set-enabled (not *mod-haven-city-breath-of-peace-enabled*))
+                         (none)
+                         )
+           )
       (new 'static 'popup-menu-flag :label "Peace in Haven City"
+           :entry-disabled? (lambda () (not *mod-haven-city-breath-of-peace-enabled*))
            :is-toggled? (lambda () *mod-haven-city-breath-of-peace-peace*)
            :on-confirm (lambda ()
-                         (set! *mod-haven-city-breath-of-peace-peace* (not *mod-haven-city-breath-of-peace-peace*))
-                         (if (and *mod-haven-city-breath-of-peace-peace* *mod-praxis-kg-invasion*)
-                             (mod-praxis-kg-invasion-set #f)
+                         (if *mod-haven-city-breath-of-peace-enabled*
+                             (set! *mod-haven-city-breath-of-peace-peace* (not *mod-haven-city-breath-of-peace-peace*))
                              )
                          (none))
            )
-      (new 'static 'popup-menu-flag :label "Jak 2 alert system"
+      (new 'static 'popup-menu-flag :label "Jak 2 Alert System"
+           :entry-disabled? (lambda () (not *mod-haven-city-breath-of-peace-enabled*))
            :is-toggled? (lambda () *mod-haven-city-breath-of-peace-alert*)
            :on-confirm (lambda ()
-                         (set! *mod-haven-city-breath-of-peace-alert* (not *mod-haven-city-breath-of-peace-alert*))
-                         (none))
-           )
-      (new 'static 'popup-menu-flag :label "Freedom League Hellcats"
-           :is-toggled? (lambda () *mod-haven-city-breath-of-peace-hellcats*)
-           :on-confirm (lambda ()
-                         (set! *mod-haven-city-breath-of-peace-hellcats* (not *mod-haven-city-breath-of-peace-hellcats*))
-                         (none))
-           )
-      (new 'static 'popup-menu-flag :label "Busier streets"
-           :is-toggled? (lambda () *mod-haven-city-breath-of-peace-crowds*)
-           :on-confirm (lambda ()
-                         (set! *mod-haven-city-breath-of-peace-crowds* (not *mod-haven-city-breath-of-peace-crowds*))
+                         (if *mod-haven-city-breath-of-peace-enabled*
+                             (set! *mod-haven-city-breath-of-peace-alert* (not *mod-haven-city-breath-of-peace-alert*))
+                             )
                          (none))
            )
       )
     )
   )
 
-;; a submenu of Haven City: New Dawn's entry (jak2-haven-city-menu.gc)
-(mod-jak2-haven-city-menu-add *mod-haven-city-breath-of-peace-menu*)
+(defun mod-haven-city-breath-of-peace-build-menu ()
+  "Return this mode's entry for the Mods menu. Called on every rebuild."
+  (the-as popup-menu-entry *mod-haven-city-breath-of-peace-menu*)
+  )
+
+;; its slug sorts right after New Dawn's (haven-city-new-dawn-1), before the Praxis invasion's
+(mods-menu-register "haven-city-new-dawn-2-breath-of-peace" mod-haven-city-breath-of-peace-build-menu)

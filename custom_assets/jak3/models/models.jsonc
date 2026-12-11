@@ -3,11 +3,13 @@
 // its decompile; in development, task modding-models, then task extract): no model nor music of
 // either game is kept in the repository. The level port (custom_assets/jak3/ports/jak2-haven-city/
 // port.jsonc) makes the war's other models; it only checks the hj2-* ones here ("made_by":
-// "mod_models") and adds them to its levels. The pki-* ones are the Praxis KG Invasion mode's.
+// "mod_models") and adds them to its levels. The pki-* ones are the Praxis KG Invasion mode's, the
+// bop-* ones Breath of Peace's.
 {
   "games": ["jak2", "jak3"],
   "rips": {
     "jak2/forresca": "FRA.DGO",
+    "jak2/lwidea": "LWIDEA.DGO",
     "jak3/ctypesa": "CTYPESA.DGO"
   },
   "models": {
@@ -70,6 +72,23 @@
                 "knocked0-recover", "knocked1", "knocked1-recover", "death-right", "death-left",
                 "death-left-fall", "death-right-fall", "death-instant", "death-land", "explode-idle"],
       "clip_prefix": "crimson-guard-hover-"
+    },
+    // Breath of Peace's patrols in Jak 3's city: Jak 2's Hellcat (its 6 joints are Jak 3's Hellcat's,
+    // all its primitives drawn) and guard bike (its primitives without the rider and the second
+    // level of detail), recolored blue the Battlefront mod's way: the red texels of their own
+    // textures turned 217 degrees, as the level port's hj2-hellcat-blue and hj2-guard-bike.
+    "bop-hellcat-blue": {
+      "level": "ctypesa",
+      "mesh": "jak2/lwidea/hellcat-lod0.glb",
+      "recolor": {"hues": [-15, 15], "rotate": 217, "min_saturation": 0.3,
+                  "textures": ["backThing01", "dash01", "hood01", "jetTop01", "kcfrontend01", "stripe03", "wing01", "wing02"]}
+    },
+    "bop-guard-bike-blue": {
+      "level": "ctypesa",
+      "mesh": "jak2/lwidea/crimson-bike-lod0.glb",
+      "prims": [5, 6, 7, 8, 9, 10, 18, 19, 20, 21],
+      "recolor": {"hues": [-15, 15], "rotate": 217, "min_saturation": 0.3,
+                  "textures": ["kcbackjet01", "kcfrontend01", "kcfrontgard01"]}
     },
     // The Freedom League's jetpack guard: the same, its cguardgame-* images taken from Jak 3's blue
     // guard (the mod Battlefront's bf-hover-blue recipe)

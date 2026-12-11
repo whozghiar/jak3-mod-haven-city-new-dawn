@@ -977,21 +977,31 @@ it one or no longer one."
         )
   )
 
+;; the other two modes of Haven City: New Dawn (jak2-haven-city-world.gc, haven-city-breath-of-peace-menu.gc)
+(define-extern *mod-jak2-haven-city-enabled* symbol)
+(define-extern mod-jak2-haven-city-set-enabled (function symbol none))
+(define-extern mod-haven-city-breath-of-peace-set-enabled (function symbol none))
+
 (define *mod-praxis-kg-invasion-menu*
-  (new 'static 'popup-menu-submenu :label "Praxis invasion (Jak 3's city)"
+  (new 'static 'popup-menu-submenu :label "Praxis Invasion"
     :entries (new 'static 'boxed-array :type popup-menu-entry
-      ;; switching the invasion on switches Breath of Peace's peace off (haven-city-breath-of-peace-menu.gc)
-      (new 'static 'popup-menu-flag :label "Invasion on"
+      ;; switching the invasion on switches New Dawn (Jak 2's world, which brings Jak back to Jak 3's
+      ;; city if he is in it) and Breath of Peace off: one mode at a time
+      (new 'static 'popup-menu-flag :label "Enabled"
            :is-toggled? (lambda () *mod-praxis-kg-invasion*)
            :on-confirm (lambda ()
+                         (when (not *mod-praxis-kg-invasion*)
+                           (if *mod-jak2-haven-city-enabled*
+                               (mod-jak2-haven-city-set-enabled #f)
+                               )
+                           (mod-haven-city-breath-of-peace-set-enabled #f)
+                           )
                          (mod-praxis-kg-invasion-set (not *mod-praxis-kg-invasion*))
-                         (if *mod-praxis-kg-invasion*
-                             (set! *mod-haven-city-breath-of-peace-peace* #f)
-                             )
                          (none)
                          )
            )
-      (new 'static 'popup-menu-submenu :label "Conflict zones"
+      (new 'static 'popup-menu-submenu :label "Select conflict zones"
+        :entry-disabled? (lambda () (not *mod-praxis-kg-invasion*))
         :entries (new 'static 'boxed-array :type popup-menu-entry
           ;; every district at once, or none
           (new 'static 'popup-menu-flag :label "Whole city"
@@ -1016,5 +1026,10 @@ it one or no longer one."
     )
   )
 
-;; a submenu of Haven City: New Dawn's entry (jak2-haven-city-menu.gc)
-(mod-jak2-haven-city-menu-add *mod-praxis-kg-invasion-menu*)
+(defun mod-praxis-kg-invasion-build-menu ()
+  "Return the invasion's entry for the Mods menu. Called on every rebuild."
+  (the-as popup-menu-entry *mod-praxis-kg-invasion-menu*)
+  )
+
+;; its slug sorts after New Dawn's (haven-city-new-dawn-1) and Breath of Peace's
+(mods-menu-register "haven-city-new-dawn-3-praxis-invasion" mod-praxis-kg-invasion-build-menu)

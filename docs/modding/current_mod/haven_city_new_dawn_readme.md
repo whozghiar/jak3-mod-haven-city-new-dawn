@@ -161,6 +161,14 @@ The hooks the war mode and the color variants add:
 | `engine/ai/enemy.gc` (`'death-start`) | `hj2-war-death-start` | A Krimzon Guard dissolves as a blue guard does (Jak 3's cloud, rebuilt) |
 | `levels/wascity/traffic-util.gc` | `hj2-war-cell-dist` | Units spawn further out during the war |
 | `levels/city/traffic/traffic-engine.gc` | (a test, no call) | No pedestrian spawned when its navigation mesh isn't loaded |
+| `levels/city/traffic/traffic-engine.gc` (`level-unlink`) | (no call) | A level that unloads takes off every vehicle still driving on its navigation branches, not only those whose branch ends in it ([9](#9-known-issues)) |
+
+Two changes in Jak 3's code are fixes, made whether the mod is on or off:
+
+| Jak 3 file | Change | Why |
+|---|---|---|
+| `levels/city/traffic/traffic-engine.gc` (`level-unlink`) | The pass above | A Hellcat in Jak 2's city crashed the war (an access violation in `nav-branch` method 15, about 8 s after a district unloaded): its controller still pointed at a branch of the unloaded district's navigation mesh |
+| `engine/game/game-save.gc` (`load-game`) | The save's subtitle and audio languages are skipped (`og:preserve-this`, commented out) | Loading a save made in another language switched the voices and subtitles to it, a French game to English: the languages now come from the game's options alone (`pc-settings`) |
 
 ## 4. From Jak 2's disc to Jak 3 levels: the level port
 
@@ -208,7 +216,7 @@ what the level port can do with a model: [reference, 7](haven_city_new_dawn_refe
 
 ## 5. The war mode, step by step
 
-The war mode (Mods menu, "KG-Guard vs Freedom Fighters") puts Jak 2's Krimzon Guards against
+The war mode (Mods menu, Haven City: New Dawn > "War between KG and FF") puts Jak 2's Krimzon Guards against
 Jak 3's Freedom League in Jak 2's city and the places around it. It never reaches Jak 3's city
 (`hj2-war-jak2-on?`). It reuses Jak 3's traffic code: the guards are Jak 3's `crimson-guard`, the jetpack guards Jak 3's
 `flying-turret`. The mod only changes how they look, which side they are on and a few rules.
@@ -475,7 +483,7 @@ The objects asked for, with the Jak 2 model each is rebuilt from (under
 | Krimzon Guard (jetpack) | `forresca/crimson-guard-hover-lod0.glb` | `hj2-hover-red`; `hj2-hover-blue` is made by `mod_models` ([6.5](#65-the-blue-jetpack-guard-textures-from-jak-3)) | 19, red: `cguardgame-metalered-01`, `cguardgame-shouldershield` |
 | KG transport | `forestb/transport-lod0.glb` | `hj2-transport`, `hj2-transport-blue` | `kgtrns-side01`, `kgtrns-side01-envmap-strength`, `kgtrns-wing01`, `kgtrns-box01`, `kgtrns-topjet01`, `kgtrns-hatch01`, `war-armor-weathered` |
 | City anti-air turret | `ctywide/cty-guard-turret-lod0.glb`, `ctywide/cty-guard-turret-explode-lod0.glb` | `hj2-cty-guard-turret`, `hj2-cty-guard-turret-explode`, `hj2-cty-guard-turret-blue`, `hj2-cty-guard-turret-explode-blue` | `kgt-ribs01`, `kgt-rim01`, `kgt-logo01`, `kgt-gun01` to `kgt-gun05` |
-| Hellcat | `lwidea/hellcat-lod0.glb` | `hj2-hellcat-red`, `hj2-hellcat-blue` (out of the war: Jak 3's own `hellcat-ag`) | 23: `wing01`, `wing02`, `wing02grey01`, `jetTop01`, `jets01`, `backThing01`, `stripe03`, `hood01`, `grillRim01`, `post01`, `turret01`, `lightCase01`, `rail01`, `kcfrontend01`, `light01`, `dash01`, `gunBoxBack01`, `gunbox01`, `gunbox02`, `gunBoxFront01`, `seat01`, `gauge01`, `windshield01` |
+| Hellcat | `lwidea/hellcat-lod0.glb` | `hj2-hellcat-red`, `hj2-hellcat-blue` (Jak 3's city: Breath of Peace's `bop-hellcat-blue`, below) | 23: `wing01`, `wing02`, `wing02grey01`, `jetTop01`, `jets01`, `backThing01`, `stripe03`, `hood01`, `grillRim01`, `post01`, `turret01`, `lightCase01`, `rail01`, `kcfrontend01`, `light01`, `dash01`, `gunBoxBack01`, `gunbox01`, `gunbox02`, `gunBoxFront01`, `seat01`, `gauge01`, `windshield01` |
 | Krimzon Bike | `lwideb/crimson-bike-lod0.glb` | `hj2-guard-bike` (blue), `hj2-guard-bike-red` | `kcbackjet01`, `kccorg01`, `kcfrontend01`, `kcfrontgard01`, `kccushion01`, `bike-02` |
 
 Where the game uses each color:
@@ -484,11 +492,19 @@ Where the game uses each color:
 |---|---|---|
 | Anti-air turret | Blue | Blue (the city's turrets are the Freedom League's) |
 | Transport | (none) | Red for the Krimzon Guard's ships, blue for the Freedom Fighters' |
-| Hellcat | Jak 3's own | Half red, half blue (by process id), one at most, a pilot of its side |
+| Hellcat | Blue (Breath of Peace's patrols, Jak 3's city) | Half red, half blue (by process id), one at most, a pilot of its side |
 | Guard bike | Blue | Half red, half blue, one at most, a rider of its side |
 | Jetpack guard | (none) | Red or blue, by side |
 
+Breath of Peace's patrols in Jak 3's city are Jak 2's Hellcat and guard bike recolored blue by the
+same rule, made by master-dev's `mod_models` (`custom_assets/jak3/models/models.jsonc`), not by the
+level port: `bop-hellcat-blue` and `bop-guard-bike-blue`, from the rip of Jak 2's `LWIDEA.DGO`, built
+by `game.gp` (`build-actor`) into `CTYPESA` and baked into `ctypesa.fr3` by `task extract`. The mod's
+texture pack is unchanged.
+
 ![A blue anti-air turret](../../img/mod/turret-blue.jpg)
+
+![Breath of Peace's guard bike and Hellcat, parked side by side in Jak 3's port](../../img/mod/bop-patrols.jpg)
 
 | | |
 |---|---|
@@ -729,27 +745,42 @@ start fails. Saves and settings stay from one boot to the next
   grenade guard's reload looping within one frame ([5.4](#54-the-rifle-butt)); after the fix, 3
   runs went through. The war's vehicles and panic also skip a guard whose place is NaN
   (`hj2-war-pos-ok?`), as Jak 3's own squad code does; none was seen in those runs.
+- **The war's vehicle crash, fix not yet seen at work:** the `level-unlink` pass of
+  [3](#3-changing-jak-3-without-breaking-it-hooks) prints `traffic-engine level-unlink: <level>: <n>
+  vehicle(s) on its branches forced off` when it takes a vehicle off. Two war runs through seven
+  districts (warps, then Jak carried at a Hellcat's pace, 2026-12-11) ended without a crash and
+  without that line: the case was not reproduced. A play of the war that flies across districts
+  is the check.
 - **The repository's history** still holds `.glb` files, and the repository is public: [7](#7-what-the-repository-holds-and-what-it-doesnt).
 - More open points: [reference, 18](haven_city_new_dawn_reference.md#18-not-done-yet).
 
 ## 10. The modes of Jak 3's city
 
-Two modes of the mod act in Jak 3's own city, not in Jak 2's: **Breath of Peace** (peace, Jak 2's
-alert, Freedom League Hellcats, busier streets) and the **Praxis invasion** (Jak 2's Krimzon Guard
+Two modes of the mod act in Jak 3's own city, not in Jak 2's: **Breath of Peace** (Jak 2's blue
+Hellcats and guard bikes, busier streets, peace, Jak 2's alert) and the **Praxis invasion** (Jak 2's Krimzon Guard
 fights the Freedom League in Jak 3's streets). Each was a mod of its own until the three became one;
 each keeps its own developer notes:
 [`haven-city-breath-of-peace_readme.md`](haven-city-breath-of-peace_readme.md) and
 [`praxis_kg_invasion_readme.md`](praxis_kg_invasion_readme.md). This section is how the three modes
 live together.
 
-**One Mods menu entry.** Haven City: New Dawn's page (`jak2-haven-city-menu.gc`) holds 4 entries
-and room for 2 more. The file of each mode of Jak 3's city, loaded later in GAME, puts its submenu
-there with `mod-jak2-haven-city-menu-add` instead of registering an entry of its own: "Breath of
-Peace (Jak 3's city)" 5th, "Praxis invasion (Jak 3's city)" 6th. Every switch is off at each boot.
+**Three Mods menu entries, one mode at a time.** Each mode registers its own entry: "Haven City:
+New Dawn" (`jak2-haven-city-menu.gc`), "Breath of Peace" (`haven-city-breath-of-peace-menu.gc`) and
+"Praxis Invasion" (`praxis-kg-invasion.gc`). Each opens on "Enabled"; its other entries are greyed
+out while it is off (`entry-disabled?`). Switching one mode on switches the other two off, and
+switching New Dawn off while Jak is in Jak 2's world sends him to Jak 3's Freedom HQ (the continue
+`freehq-start`). Every mode is off at each boot.
 
-**Peace and the invasion exclude each other.** Peace keeps the Krimzon Guard out of the city and
-the invasion brings it in: switching one on in the menu switches the other off. The war, the
-Hellcats, the alert and the busier streets combine with anything.
+The entries' slugs are `haven-city-new-dawn-1`, `haven-city-new-dawn-2-breath-of-peace` and
+`haven-city-new-dawn-3-praxis-invasion`: the Mods menu sorts its entries by slug with `string<=?`,
+which calls a string that is the start of another equal to it, so a bare `haven-city-new-dawn` came
+last or first by chance (Lisp wiki, `common.md`).
+
+| Mode | Enabled switches on | Its options |
+|---|---|---|
+| New Dawn | Jak 2's world, its warps and time gates | War between KG and FF, Warp to Haven City (Jak 2), Time of day (Jak 2) |
+| Breath of Peace | Jak 2's blue Hellcats and guard bikes (3 of each, 5 from alert level 3) and the busier streets | Peace in Haven City, Jak 2 Alert System |
+| Praxis invasion | The invasion | Select conflict zones |
 
 **Each mode keeps to its own city.** Every hook asks its mode first:
 
@@ -783,11 +814,14 @@ calls ask `mod-haven-city-breath-of-peace-city?` first.
 
 **One type name, one layout.** Jak 3 declares `h-hellcat` without defining it; the mod's Jak 2 city
 (`havenj2-traffic.gc`) and Breath of Peace each defined it, with different fields. The war's keeps the
-name; Breath of Peace's class is `mod-haven-city-breath-of-peace-hellcat`, spawned by its own copy of
-`vehicle-spawn` with `h-hellcat`'s vehicle type.
+name; Breath of Peace's classes are `mod-haven-city-breath-of-peace-hellcat` and
+`mod-haven-city-breath-of-peace-bike`, spawned by its own copy of `vehicle-spawn`, both with `h-hellcat`'s
+vehicle type (its level, `CTYPESA`, holds both models); the bike takes Jak 3's `h-bike-a` physics.
+No vehicle type maps to the guard bike's traffic type, so `traffic-object-spawn`
+(`traffic-manager.gc`) has a `guard-bike` case calling the mode.
 
 **Models in the guards' level.** `CTYPESA`, the borrow level of Jak 3's guards, carries the war's
-models, the invasion's and Breath of Peace's Hellcat, largest first (`ctypesa.gd`): about 2.7 MB of
+models, the invasion's and Breath of Peace's Hellcat and guard bike, largest first (`ctypesa.gd`): about 2.6 MB of
 its 4.2 MB slot (`DEBUG_LEVEL_HEAP_MULT` 10). The jetpack guards of both modes are in `CTYPESC`.
 
 **Tests.** Each mode keeps its scenarios ([`haven_city_new_dawn_smoke.gc`](haven_city_new_dawn_smoke.gc),

@@ -11,8 +11,9 @@
 (define-extern *traffic-fast-spawn* symbol)
 ;; og:jak2-haven-city added: the war mode's unit counts (pc/features/jak2-haven-city-war.gc, GAME)
 (define-extern hj2-war-want-count (function int int int))
-;; MOD haven-city-breath-of-peace -- the Hellcat's spawn (haven-city-breath-of-peace.gc, CWI)
+;; MOD haven-city-breath-of-peace -- the Hellcat's and guard bike's spawns (haven-city-breath-of-peace.gc, CWI)
 (define-extern mod-haven-city-breath-of-peace-hellcat-spawn (function traffic-object-spawn-params process-drawable))
+(define-extern mod-haven-city-breath-of-peace-bike-spawn (function traffic-object-spawn-params process-drawable))
 ;; og:praxis-kg-invasion added: the invasion's unit counts (pc/features/praxis-kg-invasion.gc, GAME)
 (define-extern pki-want-count (function int int int))
 
@@ -363,10 +364,15 @@
        (set! v0-0 (vehicle-spawn (vehicle-type h-car-c) arg1))
        )
       ;; MOD haven-city-breath-of-peace -- Freedom League Hellcat (class in haven-city-breath-of-peace.gc). Stock
-      ;; never spawns guard-car: its want-count stays 0 unless the mod's Hellcat toggle is on. The mod's
+      ;; never spawns guard-car: its want-count stays 0 unless the mode is on. The mod's
       ;; own class, not vehicle-spawn's h-hellcat (New Dawn's, for Jak 2's city, which spawns its own).
       (((traffic-type guard-car))
        (set! v0-0 (mod-haven-city-breath-of-peace-hellcat-spawn arg1))
+       )
+      ;; MOD haven-city-breath-of-peace -- Jak 2's guard bike (class in haven-city-breath-of-peace.gc): no
+      ;; vehicle type maps to guard-bike, whose want-count stays 0 unless the mode is on
+      (((traffic-type guard-bike))
+       (set! v0-0 (mod-haven-city-breath-of-peace-bike-spawn arg1))
        )
       (((traffic-type civilian-male)
         (traffic-type civilian-female)

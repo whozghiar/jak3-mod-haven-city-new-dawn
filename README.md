@@ -11,25 +11,36 @@
 ---
 
 ## Overview
-Jak 2's Haven City and the places around it, playable in Jak 3 as Jak 2 leaves them and rebuilt from your own copy of Jak 2. The mod also gathers two former mods that change Jak 3's own city: Breath of Peace and Praxis KG Invasion.
+Jak 2's Haven City and the places around it, playable in Jak 3 as Jak 2 leaves them and rebuilt from your own copy of Jak 2. The mod also gathers two former mods that change Jak 3's own city, each now a mode of its own: Breath of Peace and Praxis KG Invasion.
 
 - **Target Game:** Jak 3
 - **Repository:** [`whozghiar/jak3-mod-haven-city-new-dawn`](https://github.com/whozghiar/jak3-mod-haven-city-new-dawn), created from the modding base [`whozghiar/jak-project`](https://github.com/whozghiar/jak-project)
 
 ## Key Features
 - **Jak 2's city:** its districts, the palace, Dead Town, Haven Forest, the fortress and the other places around it, with citizens, guards, vehicles, Jak 2's music and voices.
-- **War mode:** Jak 2's Krimzon Guard fights Jak 3's Freedom League in Jak 2's city, on foot and with jetpacks.
-- **Breath of Peace (Jak 3's city):** the Freedom League keeps the peace; Jak 2's alert, Freedom League Hellcats and busier streets can be added.
+- **War between KG and FF:** Jak 2's Krimzon Guard fights Jak 3's Freedom League in Jak 2's city, on foot and with jetpacks.
+- **Breath of Peace (Jak 3's city):** Jak 2's Hellcats and guard bikes, painted Freedom League blue, patrol the city's air lanes (three of each, five from alert level 3) and the streets are busier. Steal one with Triangle and fire its front gun with R1. Peace in the whole city and Jak 2's alert system are its options.
 - **Praxis invasion (Jak 3's city):** Jak 2's Krimzon Guard invades the districts you pick and fights the Freedom League.
 - **Travel:** warps to every place and time gates between the two games.
+- **Your language:** the voices and subtitles stay in the language of the game's options, whatever the language of the save you load.
 
 ![Krimzon Guards and Freedom League guards fighting in Jak 2's slums](docs/img/mod/war-fight.gif)
 
+![Jak 2's guard bike and Hellcat in Freedom League blue, in Jak 3's port](docs/img/mod/bop-patrols.jpg)
+
 ![The Praxis invasion in Jak 3's port](docs/img/mod/invasion-port.jpg)
 
-Press <img src="docs/img/buttons/l3.svg" alt="L3" height="22"> + <img src="docs/img/buttons/select.svg" alt="SELECT" height="22"> to open the Mods menu, then choose **Haven City: New Dawn**. Every mode is off at each boot; Breath of Peace and the Praxis invasion exclude each other.
+Press <img src="docs/img/buttons/l3.svg" alt="L3" height="22"> + <img src="docs/img/buttons/select.svg" alt="SELECT" height="22"> to open the Mods menu. The mod has three entries, one per mode, and one mode is on at a time: switching one on switches the other two off. Every mode is off at each boot, and each entry's options are greyed out while its mode is off.
 
-![The mod's page of the Mods menu](docs/img/mod/mods-menu.jpg)
+| Entry | Options |
+|---|---|
+| **Haven City: New Dawn** | **Enabled** (switched off in Jak 2's world, it brings Jak back to Jak 3's Freedom HQ), **War between KG and FF**, **Warp to Haven City (Jak 2)** (Warp to Jak 2 Portal, Warp to a district, Warp outside the city), **Time of day (Jak 2)** |
+| **Breath of Peace** | **Enabled** (the patrols and busier streets), **Peace in Haven City**, **Jak 2 Alert System** |
+| **Praxis Invasion** | **Enabled**, **Select conflict zones** |
+
+| Haven City: New Dawn | Breath of Peace | Praxis Invasion |
+|---|---|---|
+| ![New Dawn's entry of the Mods menu](docs/img/mod/mods-menu.jpg) | ![Breath of Peace's entry of the Mods menu](docs/img/mod/menu-peace.jpg) | ![Praxis Invasion's entry of the Mods menu](docs/img/mod/menu-invasion.jpg) |
 
 ## Download & Play via OpenGOAL Launcher (Players)
 

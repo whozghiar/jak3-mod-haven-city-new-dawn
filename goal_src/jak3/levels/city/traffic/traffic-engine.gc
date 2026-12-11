@@ -705,6 +705,31 @@ counts (get-from-inactive-by-type's)."
       )
     )
   (deactivate-all-from-level this (-> arg0 name))
+  ;; og:jak2-haven-city added: the stock pass above only takes the vehicles whose branch ends in the
+  ;; unloading level. A vehicle on a branch of that level's graph that leads elsewhere (a link
+  ;; branch, reset to the next level's dummy node just above), or a chasing vehicle that refused
+  ;; 'traffic-off, kept a branch in the freed heap: its controller read it ~8 s later and crashed in
+  ;; (method 15 nav-branch). Every vehicle whose branch lies in the level's heap is forced off.
+  (let ((lo (-> arg0 heap base))
+        (hi (-> arg0 heap top-base))
+        (n 0)
+        )
+    (countdown (i (-> this tracker0 active-object-count))
+      (let ((proc (handle->process (-> this tracker0 active-object-list i))))
+        (when proc
+          (let ((br (-> (the-as hvehicle proc) controller branch)))
+            (when (and br (nonzero? br) (>= (the-as int br) (the-as int lo)) (< (the-as int br) (the-as int hi)))
+              (deactivate-object (-> this tracker0) (the-as int i) #t)
+              (+! n 1)
+              )
+            )
+          )
+        )
+      )
+    (if (> n 0)
+        (format 0 "traffic-engine level-unlink: ~S: ~D vehicle(s) on its branches forced off~%" (-> arg0 name) n)
+        )
+    )
   0
   (none)
   )

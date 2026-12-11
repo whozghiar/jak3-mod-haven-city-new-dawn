@@ -9,8 +9,9 @@ tests is in the mod's developer guide,
 
 ## 1. What it does
 
-With the switch on (Mods menu, L3 + SELECT, **Haven City: New Dawn > Praxis invasion (Jak 3's
-city) > Invasion on**), in Jak 3's city, at any point of the story:
+With the switch on (Mods menu, L3 + SELECT, **Praxis Invasion > Enabled**, then the districts in
+**Select conflict zones**, greyed out while the invasion is off), in Jak 3's city, at any point of
+the story:
 
 - the faction praxis-kguard (Jak 2's red and yellow Krimzon Guards, and red jetpack guards) fights
   the Freedom League's blue guards and blue jetpack guards in the conflict zones;
@@ -28,14 +29,16 @@ city) > Invasion on**), in Jak 3's city, at any point of the story:
 
 A Jak 3 mission in the city (a `task-manager` process) sets its own factions and units: the
 invasion steps aside until it ends. The switch is off at every boot; nothing changes while it is off.
-Switching it on switches the mod's Breath of Peace peace off, and the other way round: peace empties
-the city the invasion fights in.
+It is one of Haven City: New Dawn's three modes, one at a time: switching it on switches New Dawn and
+Breath of Peace off (Breath of Peace's peace would empty the city the invasion fights in), and
+switching either of those on switches it off. Its Mods menu entry's slug,
+`haven-city-new-dawn-3-praxis-invasion`, puts it after the two others.
 
 ## 2. Files
 
 | File | Role |
 |---|---|
-| `goal_src/jak3/pc/features/praxis-kg-invasion.gc` (GAME) | Switch, zones, models' skeleton groups, looks and sides, every hook Jak 3's code calls, its submenu of Haven City: New Dawn's Mods menu entry |
+| `goal_src/jak3/pc/features/praxis-kg-invasion.gc` (GAME) | Switch, zones, models' skeleton groups, looks and sides, every hook Jak 3's code calls, its entry of the Mods menu |
 | `goal_src/jak3/levels/city/war/pki-city.gc` (CWI) | The director: mission check, looks count, hatreds, citizens' panic; started by a wrapper of `traffic-manager-method-16` (which wraps the war's own wrapper, `hj2-war-city.gc`, linked before it). Left out of the DGO of New Dawn's Jak 2 city (the port manifest's `traffic.skip` list) |
 | `custom_assets/jak3/models/models.jsonc` | The six models' and the fight music's recipe for master-dev's `mod_models` |
 | `custom_assets/jak3/models/custom_levels/pki-*.glb` | The models `build-actor` reads |

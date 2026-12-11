@@ -14,9 +14,9 @@
 ;;   2. Jak 2's alert system: Jak 2's `update-alert-state` rebuilt on Jak 3's ff-squad-control, with
 ;;      Jak 2's five alert levels, 30 s timer, ending phase, kill escalation, guards and Hellcats
 ;;      hunting Jak, alert music and the red minimap pulse.
-;;   3. Freedom League Hellcats: a class of its own for the `h-hellcat` Jak 3 declares but never
-;;      defines, a Freedom League pilot, air-traffic spawning, and Jak 2's guard-vehicle pursuit.
-;;      Jak can steal them.
+;;   3. Freedom League Hellcats and guard bikes: Jak 2's, recolored blue, classes of their own, a
+;;      Freedom League pilot, air-traffic spawning, and Jak 2's guard-vehicle pursuit. Jak can steal
+;;      them.
 ;;   4. Busier streets: larger citizen and guard pools, with more fat citizens in the mix.
 ;;
 ;; Technical notes and the change log: docs/modding/current_mod/haven-city-breath-of-peace_readme.md.
@@ -581,20 +581,26 @@
   )
 
 ;; ================================================================================================
-;; 3. Freedom League Hellcats
+;; 3. Freedom League Hellcats and guard bikes
 ;; ================================================================================================
 ;;
-;; Jak 3 declares h-hellcat (vehicle-manager.gc), maps vehicle-type h-hellcat to traffic-type
-;; guard-car and ships *h-hellcat-constants* and skel-h-hellcat (car.gc), but never defines the class
-;; and never loads its art (CTYCARC). The mod defines its own class here, mod-haven-city-breath-of-peace-hellcat,
-;; not h-hellcat: Haven City: New Dawn defines h-hellcat for Jak 2's city (havenj2-traffic.gc, other
-;; fields), and a type name has one layout only. The mod ships hellcat-ag inside CTYPESA (the
-;; Freedom League guards' borrow level, ctypesa.gd + decompiler extra_art_groups_by_dgo) so pilot and
-;; ship always load together, and spawns it as guard-car traffic (traffic-object-spawn case, through
-;; mod-haven-city-breath-of-peace-hellcat-spawn).
+;; Jak 2's Hellcat and guard bike, recolored blue, patrol the city's lanes while the mode is on.
+;; Their models are rebuilt from the player's Jak 2 disc at install (custom_assets/jak3/models/
+;; models.jsonc: bop-hellcat-blue, bop-guard-bike-blue, the Battlefront mod's recolor), their art
+;; groups in CTYPESA (the Freedom League guards' borrow level, ctypesa.gd) so pilot and vehicle
+;; always load together, their meshes in ctypesa.fr3.
+;;
+;; Jak 3 declares h-hellcat and maps vehicle-type h-hellcat to traffic-type guard-car, and keeps the
+;; traffic type guard-bike (the squad's guard type 4), but defines neither class. The mode defines
+;; its own, mod-haven-city-breath-of-peace-hellcat (on Jak 3's *h-hellcat-constants*) and
+;; mod-haven-city-breath-of-peace-bike (Jak 3's hover bike with Jak 2's guard bike collision and
+;; seats), not h-hellcat: Haven City: New Dawn defines h-hellcat for Jak 2's city (havenj2-traffic.gc,
+;; other fields), and a type name has one layout only. traffic-object-spawn's guard-car and
+;; guard-bike cases spawn them (mod-haven-city-breath-of-peace-vehicle-spawn). Both chase Jak like
+;; Jak 2's guard vehicles while the alert is on, and Jak can steal them.
 
 ;; ---------------------------------------------------------------------------------------------
-;; Pilot: a Freedom League guard seated in the Hellcat (Jak 2's crimson-guard-rider)
+;; Pilot: a Freedom League guard seated in the Hellcat or on the guard bike (Jak 2's crimson-guard-rider)
 ;; ---------------------------------------------------------------------------------------------
 
 (deftype mod-haven-city-breath-of-peace-pilot (vehicle-rider)
@@ -622,13 +628,14 @@
 
 (defmethod setup ((this mod-haven-city-breath-of-peace-pilot))
   "Seat the pilot, show the meshes of a regular guard and play his seated stance
-   (crimson-guard-car-stance-ja). crimson-guard-ag holds every variant at once: the masks are the
+   (crimson-guard-car-stance-ja in a Hellcat, crimson-guard-bike-stance-ja on a guard bike: the
+   parent setup sets vr2 for a vehicle with a car stance). crimson-guard-ag holds every variant at once: the masks are the
    ones crimson-guard-method-267 sets for a guard on foot (hide bits 1-4, then the blue body, 3),
    without the weapon bit (8 rifle, 16 tazer/grenade) and never the dark guard body (5)."
   (call-parent-method this)
   (setup-masks (-> this draw) 0 30)
   (setup-masks (-> this draw) 3 0)
-  (set! (-> this riding-anim) 36)
+  (set! (-> this riding-anim) (if (logtest? (-> this flags) (vehicle-rider-flag vr2)) 36 35))
   0
   (none)
   )
@@ -653,7 +660,25 @@
   )
 
 ;; ---------------------------------------------------------------------------------------------
-;; The Hellcat
+;; The models (art groups in CTYPESA, built by build-actor from models.jsonc's models)
+;; ---------------------------------------------------------------------------------------------
+
+;; Jak 2's Hellcat, blue: Jak 3's 6 joints (3 main, 4 frontgun), so Jak 3's Hellcat code drives it.
+;; Defines *bop-hellcat-blue-sg*.
+(def-actor bop-hellcat-blue
+  :bounds (0 0 0 6.8)
+  :origin-joint-index 3
+  )
+
+;; Jak 2's guard bike, blue: joints 3 main_ (the origin, like Jak 3's bikes), 4 wheel (the nose,
+;; which the turret turns), 5 gun. Defines *bop-guard-bike-blue-sg*.
+(def-actor bop-guard-bike-blue
+  :bounds (0 0 0 3.4)
+  :origin-joint-index 3
+  )
+
+;; ---------------------------------------------------------------------------------------------
+;; Jak 2's guard vehicle pursuit, shared by the Hellcat and the guard bike
 ;; ---------------------------------------------------------------------------------------------
 
 ;; Jak 2's *hellcat-front-turret-control-info* (front gun, joint 4 "frontgun"), with the fields Jak 3
@@ -692,12 +717,264 @@
     :acquire-delay (seconds 1) :shot-delay (seconds 0.25) :burst-delay (seconds 5))
   )
 
+;; A guard vehicle's pursuit (Jak 2's vehicle-guard fields), inline in both classes.
+(deftype mod-haven-city-breath-of-peace-pursuit (structure)
+  ((target-status         squad-target-status  :inline)  ;; line of sight, refreshed by squad-control-method-17
+   (pursuit-target        handle)                         ;; the process hunted (Jak), #f while not alerted
+   (target-in-sight-time  time-frame)                     ;; when the target was last seen
+   )
+  )
+
+
+(defun mod-haven-city-breath-of-peace-guard-init ((veh hvehicle) (p mod-haven-city-breath-of-peace-pursuit) (tc turret-control) (idx int))
+  "Set up the guard vehicle veh: its front gun tc (Jak 2's Hellcat turret info; idx: the slot of the
+squad's alert settings, 5 Hellcat, 4 guard bike), no target in p, and the Freedom League mark (a
+guard, never targeted by guards). Returns nothing."
+  (set-info tc *mod-haven-city-breath-of-peace-hellcat-turret*)
+  (set! (-> tc ignore-handle) (process->handle veh))
+  (set! (-> tc guard-settings) (if *ff-squad-control*
+                                   (get-unit-settings-by-idx *ff-squad-control* idx)
+                                   *mod-haven-city-breath-of-peace-hellcat-fire*
+                                   )
+        )
+  (set! (-> p pursuit-target) (the-as handle #f))
+  (set! (-> p target-status handle) (the-as handle #f))
+  (logior! (-> veh mask) (process-mask guard))
+  (none)
+  )
+
+(defun mod-haven-city-breath-of-peace-guard-engage ((veh hvehicle) (p mod-haven-city-breath-of-peace-pursuit) (tgt process))
+  "Mark the guard vehicle veh (p: its pursuit) alerted against tgt. The pursuit itself starts once
+the target is in sight. Returns nothing."
+  (logior! (-> veh v-flags) (vehicle-flag alert))
+  (set! (-> p pursuit-target) (process->handle tgt))
+  (set! (-> p target-status handle) (-> p pursuit-target))
+  (none)
+  )
+
+(defun mod-haven-city-breath-of-peace-guard-stand-down ((veh hvehicle) (p mod-haven-city-breath-of-peace-pursuit))
+  "Jak 2 'alert-end / 'end-pursuit: veh (p: its pursuit) drops the alert and the pursuit and rejoins
+the traffic lanes (its active state). Returns nothing."
+  (logclear! (-> veh v-flags) (vehicle-flag persistent alert in-pursuit))
+  (set! (-> p pursuit-target) (the-as handle #f))
+  (vehicle-method-105 veh)
+  (go (method-of-object veh active))
+  (none)
+  )
+
+(defun mod-haven-city-breath-of-peace-guard-sight ((veh hvehicle) (p mod-haven-city-breath-of-peace-pursuit))
+  "Jak 2 vehicle-guard-method-150 on Jak 3's squad: refresh veh's line of sight to its target (p: its
+pursuit; squad-control-method-17, staggered by traffic id), begin the pursuit on first sight, end it
+when the target is gone. Returns nothing."
+  (cond
+    ((handle->process (-> p pursuit-target))
+     (let ((st (squad-control-method-17 (-> veh squad) (-> veh root trans) (-> veh traffic-priority-id) (-> p target-status))))
+       (when (logtest? (-> st flags) (squad-target-flag updated))
+         (logclear! (-> veh v-flags) (vehicle-flag target-in-sight))
+         (when (logtest? (-> st flags) (squad-target-flag visible-now))
+           (logior! (-> veh v-flags) (vehicle-flag target-in-sight))
+           (set-time! (-> p target-in-sight-time))
+           )
+         )
+       )
+     (if (and (not (logtest? (vehicle-flag in-pursuit) (-> veh v-flags)))
+              (logtest? (vehicle-flag target-in-sight) (-> veh v-flags))
+              )
+         (vehicle-method-104 veh)
+         )
+     )
+    ((logtest? (vehicle-flag in-pursuit) (-> veh v-flags))
+     ;; target gone: end the pursuit once (vehicle-method-105 re-paths onto the lanes)
+     (vehicle-method-105 veh)
+     )
+    )
+  (none)
+  )
+
+(defun mod-haven-city-breath-of-peace-guard-steer ((this hvehicle) (tgt process-focusable))
+  "Jak 2 vehicle-guard-method-152 on Jak 3's vehicle-controller: while the target is in sight and
+   coming at us, fly straight (direct-mode) at the point where it will be when we meet, else take
+   the turn toward its position; then add up to twice the top speed while pointing at it. Returns
+   nothing."
+  (when (logtest? (vehicle-flag target-in-sight) (-> this v-flags))
+    (let ((spos (-> this root trans))
+          (tpos (new 'stack-no-clear 'vector))
+          (tvel (new 'stack-no-clear 'vector))
+          (dir (new 'stack-no-clear 'vector))
+          (tmp (new 'stack-no-clear 'vector))
+          )
+      (vector-copy! tpos (get-trans tgt 3))
+      (+! (-> tpos y) 4096.0)
+      (vector-copy! tvel (get-transv tgt))
+      (vector-! dir tpos spos)
+      (let ((dist (vector-length dir)))
+        (vector-normalize! dir 1.0)
+        (logclear! (-> this controller flags) (vehicle-controller-flag direct-mode))
+        (when (and (< 4096.0 (vector-length tvel))
+                   (>= (- (vector-dot dir (vector-normalize-copy! tmp tvel 1.0))) (cos 21845.334))
+                   )
+          (logior! (-> this controller flags) (vehicle-controller-flag direct-mode))
+          (vector-! tmp (-> this root transv) tvel)
+          (let ((t (fmax 0.0 (fmin 1.0 (/ dist (fmax 4096.0 (vector-dot tmp dir)))))))
+            (vector+float*! tpos tpos tvel t)
+            (cond
+              ((or (< t 0.05) (vehicle-los-clear? tpos spos))
+               (vector-! dir tpos spos)
+               (vector-normalize! dir 1.0)
+               (vector-float*! tvel tvel -1.0)
+               )
+              (else
+                (vector-copy! tpos (get-trans tgt 3))
+                )
+              )
+            )
+          )
+        )
+      ;; #x43cccccd = 409.6 as float bits, the turn-speed floor Jak 2 passes here
+      (vehicle-controller-method-19 (-> this controller) spos (the-as object #x43cccccd) tpos tvel)
+      (vector-normalize-copy! tmp (-> this root transv) 1.0)
+      (let ((facing (fmax 0.0 (vector-dot tmp dir))))
+        (cond
+          ((< -12288.0 (- (-> tpos y) (-> spos y)))
+           (logior! (-> this controller flags) (vehicle-controller-flag ignore-others no-slowing-for-turns))
+           (+! (-> this controller target-speed) (* 2.0 (-> this info handling max-xz-speed) facing facing))
+           )
+          (else
+            (logclear! (-> this controller flags) (vehicle-controller-flag ignore-others no-slowing-for-turns))
+            (+! (-> this controller target-speed) (* (-> this info handling max-xz-speed) facing))
+            )
+          )
+        )
+      )
+    )
+  (none)
+  )
+
+(defun mod-haven-city-breath-of-peace-guard-event ((veh hvehicle) (p mod-haven-city-breath-of-peace-pursuit) (msg symbol) (block event-message-block))
+  "Jak 2 vehicle-guard events for veh (p: its pursuit): 'alert-begin (sent by the alert while active)
+   arms it from alert level 2 up; 'alert-end and 'end-pursuit (sent by ff-squad-control-method-46 to
+   the farthest off-screen pursuer) stand it down. Returns #t."
+  (case msg
+    (('alert-begin)
+     (when (and (not (logtest? (vehicle-flag dead alert player-driving) (-> veh v-flags)))
+                (logtest? (vehicle-flag ai-driving) (-> veh v-flags))
+                (-> block param 0)
+                (>= (get-alert-level (-> veh squad)) 2)
+                )
+       (mod-haven-city-breath-of-peace-guard-engage veh p (the-as process (-> block param 0)))
+       )
+     )
+    (('alert-end 'end-pursuit)
+     (if (and (logtest? (vehicle-flag alert) (-> veh v-flags)) (not (logtest? (vehicle-flag dead) (-> veh v-flags))))
+         (mod-haven-city-breath-of-peace-guard-stand-down veh p)
+         )
+     )
+    )
+  #t
+  )
+
+(defun mod-haven-city-breath-of-peace-guard-hit ((veh hvehicle) (p mod-haven-city-breath-of-peace-pursuit))
+  "vehicle-method-130 of both classes, called by the stock attack handler when Jak hits the AI-flown
+   veh (constants flag #x4). Jak 2 vehicle-method-134: with the alert system on, the attack raises
+   the alert to 2 and veh goes after Jak. Returns nothing."
+  (when (and *mod-haven-city-breath-of-peace-alert* *target*)
+    (mod-haven-city-breath-of-peace-guard-engage veh p *target*)
+    (vehicle-method-107 veh 2 *target*)
+    )
+  (none)
+  )
+
+(defun mod-haven-city-breath-of-peace-guard-active-post ((veh hvehicle) (p mod-haven-city-breath-of-peace-pursuit))
+  "The active state's post of both classes, Jak 2 vehicle-guard active: an alerted veh (p: its
+pursuit) looks for its target for 8 s and chases on sight; then the stock post. Returns #t when veh
+must go hostile (the caller's go-virtual)."
+  (let ((chase #f))
+    (when (logtest? (vehicle-flag alert) (-> veh v-flags))
+      (mod-haven-city-breath-of-peace-guard-sight veh p)
+      (cond
+        ((logtest? (vehicle-flag in-pursuit) (-> veh v-flags))
+         (logior! (-> veh v-flags) (vehicle-flag persistent))
+         (set! chase #t)
+         )
+        ((or (time-elapsed? (-> veh state-time) (seconds 8)) (< (square 409600.0) (-> veh player-dist2)))
+         (logclear! (-> veh v-flags) (vehicle-flag persistent alert))
+         )
+        )
+      )
+    (vehicle-method-129 veh)
+    (hvehicle-method-159 veh)
+    chase
+    )
+  )
+
+(defun mod-haven-city-breath-of-peace-guard-hostile-post ((veh hvehicle) (p mod-haven-city-breath-of-peace-pursuit) (tc turret-control))
+  "The hostile state's post of both classes, Jak 2 vehicle-guard hostile: veh (p: its pursuit, tc:
+its front gun) gives up after 8 s without sight, or after 0.5 s when two other units already see the
+target; otherwise it shoots when in sight and steers after it. Then the stock post. Returns
+nothing."
+  (mod-haven-city-breath-of-peace-guard-sight veh p)
+  (if (and (logtest? (vehicle-flag in-pursuit) (-> veh v-flags))
+           (or (time-elapsed? (-> p target-in-sight-time) (seconds 8))
+               (and (>= (-> veh squad alert-state guards-in-sight-of-target) 2)
+                    (time-elapsed? (-> p target-in-sight-time) (seconds 0.5))
+                    )
+               )
+           )
+      (vehicle-method-105 veh)
+      )
+  (let ((tgt (as-type (handle->process (-> p pursuit-target)) process-focusable)))
+    (cond
+      ((and tgt (logtest? (vehicle-flag in-pursuit) (-> veh v-flags)))
+       (if (logtest? (vehicle-flag target-in-sight) (-> veh v-flags))
+           (turret-control-method-11 tc veh (get-trans tgt 3) (get-transv tgt))
+           )
+       (mod-haven-city-breath-of-peace-guard-steer veh tgt)
+       )
+      (else
+        ;; target gone or pursuit dropped (`go` from a post takes effect next frame)
+        (mod-haven-city-breath-of-peace-guard-stand-down veh p)
+        )
+      )
+    )
+  (vehicle-method-129 veh)
+  (hvehicle-method-159 veh)
+  (none)
+  )
+
+(defun mod-haven-city-breath-of-peace-guard-board ((veh hvehicle) (p mod-haven-city-breath-of-peace-pursuit))
+  "Jak stole veh (the stock boarding code already knocked the pilot off, see the pilot's vr3): drop
+any alert or chase (p: its pursuit), so the alert no longer counts it as a hunter. Returns nothing."
+  (logclear! (-> veh v-flags) (vehicle-flag alert in-pursuit target-in-sight))
+  (set! (-> p pursuit-target) (the-as handle #f))
+  (logclear! (-> veh controller flags) (vehicle-controller-flag direct-mode ignore-others no-slowing-for-turns))
+  (none)
+  )
+
+(defun mod-haven-city-breath-of-peace-gunnery ((veh hvehicle) (tc turret-control))
+  "Jak 2's player gunnery (vehicle-guard vehicle-method-94) while Jak flies veh: the front gun tc aims
+   straight ahead, 40 m out, with no spread, and R1 fires a round every 0.35 s. Rounds are owned by
+   Jak, so hitting citizens or guards raises the alert like his own gun. Returns nothing."
+  (let ((aim (new 'stack-no-clear 'vector)))
+    (vector+float*! aim (-> veh rbody position) (-> veh rbody matrix fvec) 163840.0)
+    (set! (-> tc inaccuracy) 0.0)
+    (turret-control-method-9 tc veh aim (vector-reset! (new 'stack-no-clear 'vector)))
+    )
+  (when (and (cpad-hold? 0 r1) (not *pause-lock*) (time-elapsed? (-> tc shoot-time) (seconds 0.35)))
+    (set! (-> tc owner-handle) (process->handle *target*))
+    (turret-control-method-17 tc veh)
+    (set! (-> tc owner-handle) (the-as handle #f))
+    )
+  (none)
+  )
+
+;; ---------------------------------------------------------------------------------------------
+;; The Hellcat
+;; ---------------------------------------------------------------------------------------------
+
 (deftype mod-haven-city-breath-of-peace-hellcat (h-car-base)
-  ((turret-jm             joint-mod-rotate-local  :inline)
-   (turret                turret-control          :inline)
-   (target-status         squad-target-status     :inline)
-   (pursuit-target        handle)
-   (target-in-sight-time  time-frame)
+  ((turret-jm  joint-mod-rotate-local                 :inline)  ;; turns the front gun (joint 4)
+   (turret     turret-control                         :inline)  ;; the front gun
+   (pursuit    mod-haven-city-breath-of-peace-pursuit :inline)  ;; Jak 2's pursuit of Jak
    )
   (:state-methods
     hostile
@@ -769,29 +1046,16 @@
   )
 
 (defmethod init-rbody-control! ((this mod-haven-city-breath-of-peace-hellcat))
-  "Skeleton (from CTYPESA through the vehicle's level), Jak 3's stock Hellcat physics (same pilot
-   stance and vehicle type as the city cars, so Jak can steal and fly it), the front turret, and the
-   Freedom League mark: a guard, never targeted by guards."
-  (initialize-skeleton
-    this
-    (the-as skeleton-group (art-group-get-by-name *level* "skel-h-hellcat" (the-as (pointer level) #f)))
-    (the-as pair 0)
-    )
+  "Skeleton (bop-hellcat-blue-ag, in CTYPESA: the vehicle's level), Jak 3's stock Hellcat physics
+   (same pilot stance and vehicle type as the city cars, so Jak can steal and fly it), the front
+   turret, the guard mark (mod-haven-city-breath-of-peace-guard-init). Returns nothing."
+  (initialize-skeleton this *bop-hellcat-blue-sg* (the-as pair 0))
   (alloc-rbody-control! this *h-hellcat-constants*)
   ;; rider hands follow the hull (joint 3 "main"): the Hellcat has no steering wheel joints
   (set! (-> this rider-hand-joint-array 0) 3)
   (set! (-> this rider-hand-joint-array 1) 3)
   (init (-> this turret-jm) this (the-as uint 4) (joint-mod-base-flags attached))
-  (set-info (-> this turret) *mod-haven-city-breath-of-peace-hellcat-turret*)
-  (set! (-> this turret ignore-handle) (process->handle this))
-  (set! (-> this turret guard-settings) (if *ff-squad-control*
-                                            (get-unit-settings-by-idx *ff-squad-control* 5)
-                                            *mod-haven-city-breath-of-peace-hellcat-fire*
-                                            )
-        )
-  (set! (-> this pursuit-target) (the-as handle #f))
-  (set! (-> this target-status handle) (the-as handle #f))
-  (logior! (-> this mask) (process-mask guard))
+  (mod-haven-city-breath-of-peace-guard-init this (-> this pursuit) (-> this turret) 5)
   0
   (none)
   )
@@ -805,19 +1069,8 @@
 
 (defmethod vehicle-method-94 ((this mod-haven-city-breath-of-peace-hellcat))
   "Per-frame camera update while Jak flies the Hellcat (vehicle-method-77, camera flag), extended
-   with Jak 2's player gunnery (vehicle-guard vehicle-method-94): the front gun aims straight ahead,
-   40 m out, with no spread, and R1 fires a round every 0.35 s. Rounds are owned by Jak, so hitting
-   citizens or guards raises the alert like his own gun."
-  (let ((aim (new 'stack-no-clear 'vector)))
-    (vector+float*! aim (-> this rbody position) (-> this rbody matrix fvec) 163840.0)
-    (set! (-> this turret inaccuracy) 0.0)
-    (turret-control-method-9 (-> this turret) this aim (vector-reset! (new 'stack-no-clear 'vector)))
-    )
-  (when (and (cpad-hold? 0 r1) (not *pause-lock*) (time-elapsed? (-> this turret shoot-time) (seconds 0.35)))
-    (set! (-> this turret owner-handle) (process->handle *target*))
-    (turret-control-method-17 (-> this turret) this)
-    (set! (-> this turret owner-handle) (the-as handle #f))
-    )
+   with Jak 2's player gunnery (mod-haven-city-breath-of-peace-gunnery)."
+  (mod-haven-city-breath-of-peace-gunnery this (-> this turret))
   ((method-of-type hvehicle vehicle-method-94) this)
   0
   (none)
@@ -830,128 +1083,12 @@
   (none)
   )
 
-(defun mod-haven-city-breath-of-peace-hellcat-engage ((this mod-haven-city-breath-of-peace-hellcat) (tgt process))
-  "Mark the Hellcat alerted against tgt. The pursuit itself starts once the target is in sight."
-  (logior! (-> this v-flags) (vehicle-flag alert))
-  (set! (-> this pursuit-target) (process->handle tgt))
-  (set! (-> this target-status handle) (-> this pursuit-target))
-  (none)
-  )
-
-(defun mod-haven-city-breath-of-peace-hellcat-stand-down ((this mod-haven-city-breath-of-peace-hellcat))
-  "Jak 2 'alert-end / 'end-pursuit: drop the alert and the pursuit, rejoin the traffic lanes."
-  (logclear! (-> this v-flags) (vehicle-flag persistent alert in-pursuit))
-  (set! (-> this pursuit-target) (the-as handle #f))
-  (vehicle-method-105 this)
-  (go (method-of-object this active))
-  (none)
-  )
-
-(defun mod-haven-city-breath-of-peace-hellcat-sight ((this mod-haven-city-breath-of-peace-hellcat))
-  "Jak 2 vehicle-guard-method-150 on Jak 3's squad: refresh line of sight to the pursuit target
-   (squad-control-method-17, staggered by traffic id), begin the pursuit on first sight, end it when
-   the target is gone."
-  (cond
-    ((handle->process (-> this pursuit-target))
-     (let ((st (squad-control-method-17 (-> this squad) (-> this root trans) (-> this traffic-priority-id) (-> this target-status))))
-       (when (logtest? (-> st flags) (squad-target-flag updated))
-         (logclear! (-> this v-flags) (vehicle-flag target-in-sight))
-         (when (logtest? (-> st flags) (squad-target-flag visible-now))
-           (logior! (-> this v-flags) (vehicle-flag target-in-sight))
-           (set-time! (-> this target-in-sight-time))
-           )
-         )
-       )
-     (if (and (not (logtest? (vehicle-flag in-pursuit) (-> this v-flags)))
-              (logtest? (vehicle-flag target-in-sight) (-> this v-flags))
-              )
-         (vehicle-method-104 this)
-         )
-     )
-    ((logtest? (vehicle-flag in-pursuit) (-> this v-flags))
-     ;; target gone: end the pursuit once (vehicle-method-105 re-paths onto the lanes)
-     (vehicle-method-105 this)
-     )
-    )
-  (none)
-  )
-
-(defun mod-haven-city-breath-of-peace-hellcat-steer ((this mod-haven-city-breath-of-peace-hellcat) (tgt process-focusable))
-  "Jak 2 vehicle-guard-method-152 on Jak 3's vehicle-controller: while the target is in sight and
-   coming at us, fly straight (direct-mode) at the point where it will be when we meet, else take
-   the turn toward its position; then add up to twice the top speed while pointing at it."
-  (when (logtest? (vehicle-flag target-in-sight) (-> this v-flags))
-    (let ((spos (-> this root trans))
-          (tpos (new 'stack-no-clear 'vector))
-          (tvel (new 'stack-no-clear 'vector))
-          (dir (new 'stack-no-clear 'vector))
-          (tmp (new 'stack-no-clear 'vector))
-          )
-      (vector-copy! tpos (get-trans tgt 3))
-      (+! (-> tpos y) 4096.0)
-      (vector-copy! tvel (get-transv tgt))
-      (vector-! dir tpos spos)
-      (let ((dist (vector-length dir)))
-        (vector-normalize! dir 1.0)
-        (logclear! (-> this controller flags) (vehicle-controller-flag direct-mode))
-        (when (and (< 4096.0 (vector-length tvel))
-                   (>= (- (vector-dot dir (vector-normalize-copy! tmp tvel 1.0))) (cos 21845.334))
-                   )
-          (logior! (-> this controller flags) (vehicle-controller-flag direct-mode))
-          (vector-! tmp (-> this root transv) tvel)
-          (let ((t (fmax 0.0 (fmin 1.0 (/ dist (fmax 4096.0 (vector-dot tmp dir)))))))
-            (vector+float*! tpos tpos tvel t)
-            (cond
-              ((or (< t 0.05) (vehicle-los-clear? tpos spos))
-               (vector-! dir tpos spos)
-               (vector-normalize! dir 1.0)
-               (vector-float*! tvel tvel -1.0)
-               )
-              (else
-                (vector-copy! tpos (get-trans tgt 3))
-                )
-              )
-            )
-          )
-        )
-      ;; #x43cccccd = 409.6 as float bits, the turn-speed floor Jak 2 passes here
-      (vehicle-controller-method-19 (-> this controller) spos (the-as object #x43cccccd) tpos tvel)
-      (vector-normalize-copy! tmp (-> this root transv) 1.0)
-      (let ((facing (fmax 0.0 (vector-dot tmp dir))))
-        (cond
-          ((< -12288.0 (- (-> tpos y) (-> spos y)))
-           (logior! (-> this controller flags) (vehicle-controller-flag ignore-others no-slowing-for-turns))
-           (+! (-> this controller target-speed) (* 2.0 (-> this info handling max-xz-speed) facing facing))
-           )
-          (else
-            (logclear! (-> this controller flags) (vehicle-controller-flag ignore-others no-slowing-for-turns))
-            (+! (-> this controller target-speed) (* (-> this info handling max-xz-speed) facing))
-            )
-          )
-        )
-      )
-    )
-  (none)
-  )
-
 (defmethod rbody-event-handler ((this mod-haven-city-breath-of-peace-hellcat) (arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
-  "Jak 2 vehicle-guard events: 'alert-begin (sent by the alert while active) arms the Hellcat from
-   alert level 2 up; 'alert-end and 'end-pursuit (sent by ff-squad-control-method-46 to the farthest
-   off-screen pursuer) stand it down."
+  "Jak 2's guard vehicle events (mod-haven-city-breath-of-peace-guard-event), every other one to the
+   stock car handler."
   (case arg2
-    (('alert-begin)
-     (when (and (not (logtest? (vehicle-flag dead alert player-driving) (-> this v-flags)))
-                (logtest? (vehicle-flag ai-driving) (-> this v-flags))
-                (-> arg3 param 0)
-                (>= (get-alert-level (-> this squad)) 2)
-                )
-       (mod-haven-city-breath-of-peace-hellcat-engage this (the-as process (-> arg3 param 0)))
-       )
-     )
-    (('alert-end 'end-pursuit)
-     (if (and (logtest? (vehicle-flag alert) (-> this v-flags)) (not (logtest? (vehicle-flag dead) (-> this v-flags))))
-         (mod-haven-city-breath-of-peace-hellcat-stand-down this)
-         )
+    (('alert-begin 'alert-end 'end-pursuit)
+     (mod-haven-city-breath-of-peace-guard-event this (-> this pursuit) arg2 arg3)
      )
     (else
       ((method-of-type h-car-base rbody-event-handler) this arg0 arg1 arg2 arg3)
@@ -960,39 +1097,23 @@
   )
 
 (defmethod vehicle-method-130 ((this mod-haven-city-breath-of-peace-hellcat))
-  "Called by the stock attack handler when Jak hits this AI-flown Hellcat (constants flag #x4).
-   Jak 2 vehicle-method-134: with the alert system on, the attack raises the alert to 2 and the
-   Hellcat goes after Jak."
-  (when (and *mod-haven-city-breath-of-peace-alert* *target*)
-    (mod-haven-city-breath-of-peace-hellcat-engage this *target*)
-    (vehicle-method-107 this 2 *target*)
-    )
+  "Jak hit this AI-flown Hellcat (mod-haven-city-breath-of-peace-guard-hit)."
+  (mod-haven-city-breath-of-peace-guard-hit this (-> this pursuit))
   0
   (none)
   )
 
+;; hvehicle's active state, with Jak 2's search for an alerted Hellcat's target
 (defstate active (mod-haven-city-breath-of-peace-hellcat)
   :virtual #t
   :post (behavior ()
-    ;; Jak 2 vehicle-guard active: an alerted Hellcat looks for its target for 8 s, chases on sight
-    ;; (`go` from a :post returns: the state changes next frame, so the branches stay exclusive)
-    (when (logtest? (vehicle-flag alert) (-> self v-flags))
-      (mod-haven-city-breath-of-peace-hellcat-sight self)
-      (cond
-        ((logtest? (vehicle-flag in-pursuit) (-> self v-flags))
-         (logior! (-> self v-flags) (vehicle-flag persistent))
-         (go-virtual hostile)
-         )
-        ((or (time-elapsed? (-> self state-time) (seconds 8)) (< (square 409600.0) (-> self player-dist2)))
-         (logclear! (-> self v-flags) (vehicle-flag persistent alert))
-         )
+    (if (mod-haven-city-breath-of-peace-guard-active-post self (-> self pursuit))
+        (go-virtual hostile)
         )
-      )
-    (vehicle-method-129 self)
-    (hvehicle-method-159 self)
     )
   )
 
+;; Jak 2's vehicle-guard hostile: chase and shoot the target
 (defstate hostile (mod-haven-city-breath-of-peace-hellcat)
   :virtual #t
   :event vehicle-event-handler
@@ -1001,45 +1122,15 @@
     )
   :code sleep-code
   :post (behavior ()
-    ;; Jak 2 vehicle-guard hostile: give up after 8 s without sight, or after 0.5 s when two other
-    ;; units already see the target; otherwise shoot when in sight and steer after it
-    (mod-haven-city-breath-of-peace-hellcat-sight self)
-    (if (and (logtest? (vehicle-flag in-pursuit) (-> self v-flags))
-             (or (time-elapsed? (-> self target-in-sight-time) (seconds 8))
-                 (and (>= (-> self squad alert-state guards-in-sight-of-target) 2)
-                      (time-elapsed? (-> self target-in-sight-time) (seconds 0.5))
-                      )
-                 )
-             )
-        (vehicle-method-105 self)
-        )
-    (let ((tgt (as-type (handle->process (-> self pursuit-target)) process-focusable)))
-      (cond
-        ((and tgt (logtest? (vehicle-flag in-pursuit) (-> self v-flags)))
-         (if (logtest? (vehicle-flag target-in-sight) (-> self v-flags))
-             (turret-control-method-11 (-> self turret) self (get-trans tgt 3) (get-transv tgt))
-             )
-         (mod-haven-city-breath-of-peace-hellcat-steer self tgt)
-         )
-        (else
-          ;; target gone or pursuit dropped (`go` from a :post returns, hence the exclusive branch)
-          (mod-haven-city-breath-of-peace-hellcat-stand-down self)
-          )
-        )
-      )
-    (vehicle-method-129 self)
-    (hvehicle-method-159 self)
+    (mod-haven-city-breath-of-peace-guard-hostile-post self (-> self pursuit) (-> self turret))
     )
   )
 
+;; hvehicle's player-control state, after dropping the Hellcat's alert and chase (Jak stole it)
 (defstate player-control (mod-haven-city-breath-of-peace-hellcat)
   :virtual #t
   :enter (behavior ()
-    ;; Jak stole it (the stock boarding code already knocked the pilot off, see the pilot's vr3):
-    ;; drop any alert or chase, so the alert no longer counts it as a hunter, then hvehicle's entry
-    (logclear! (-> self v-flags) (vehicle-flag alert in-pursuit target-in-sight))
-    (set! (-> self pursuit-target) (the-as handle #f))
-    (logclear! (-> self controller flags) (vehicle-controller-flag direct-mode ignore-others no-slowing-for-turns))
+    (mod-haven-city-breath-of-peace-guard-board self (-> self pursuit))
     (let ((t9-0 (-> (method-of-type hvehicle player-control) enter)))
       (if t9-0
           (t9-0)
@@ -1048,28 +1139,229 @@
     )
   )
 
-;; Hellcats out at once (traffic cap: 20 per type). Jak 2 added two Hellcats from alert level 3.
+;; ---------------------------------------------------------------------------------------------
+;; The guard bike
+;; ---------------------------------------------------------------------------------------------
+
+;; Jak 3's hover bike constants (*h-bike-a-constants*: Jak 2's guard bike has the same mass, physics
+;; and thrusters, so the control-point arrays stay consistent with cm-offset), with Jak 2's guard
+;; bike's (*guard-bike-constants* there) where they differ, as Haven City: New Dawn's guard bike of
+;; Jak 2's city (havenj2-traffic.gc). Static (CWI's heap), filled when CWI links.
+(define *mod-haven-city-breath-of-peace-bike-constants* (new 'static 'rigid-body-vehicle-constants))
+
+(mem-copy! (the-as pointer *mod-haven-city-breath-of-peace-bike-constants*) (the-as pointer *h-bike-a-constants*) (size-of rigid-body-vehicle-constants))
+
+(let ((c *mod-haven-city-breath-of-peace-bike-constants*))
+  (set! (-> c name) '*mod-haven-city-breath-of-peace-bike-constants*)
+  ;; a guard bike (Jak 2's flags): bit 2 makes a hit from Jak call vehicle-method-130
+  (set! (-> c flags) (the-as uint #x54))
+  (set! (-> c object-type) (traffic-type guard-bike))
+  (set! (-> c guard-type) (the-as uint 4))
+  ;; Jak 2's back seat, its one color (white)
+  (set! (-> c rider seat-array 1 pos-y) 0.0)
+  (set! (-> c setup color-option-count) 1)
+  ;; Jak 2's thrusters, exhausts, smoke and lights, on its own model
+  (let ((p (-> c particles)))
+    (set-vector! (-> p thruster-local-pos 0) 1024.0 0.0 -11878.4 1.0)
+    (set-vector! (-> p thruster-local-pos 1) -1024.0 0.0 -11878.4 1.0)
+    (set-vector! (-> p exhaust-local-pos 0) 2048.0 204.8 -3276.8 1.0)
+    (set-vector! (-> p exhaust-local-pos 1) -2048.0 204.8 -3276.8 1.0)
+    (set-vector! (-> p exhaust-local-dir 0) 0.7 0.0 -0.7 1.0)
+    (set-vector! (-> p exhaust-local-dir 1) -0.7 0.0 -0.7 1.0)
+    (set-vector! (-> p smoke-local-pos 0) 2048.0 204.8 -4505.6 1.0)
+    (set-vector! (-> p smoke-local-pos 1) -2048.0 204.8 -4505.6 1.0)
+    (set-vector! (-> p smoke-local-vel 0) 2048.0 0.0 0.0 1.0)
+    (set-vector! (-> p smoke-local-vel 1) -2048.0 0.0 0.0 1.0)
+    (set-vector! (-> p headlight-local-pos 0) 0.0 819.2 12288.0 1.0)
+    (set-vector! (-> p taillight-local-pos 0) 0.0 2867.2 -9420.8 1.0)
+    )
+  )
+
+(deftype mod-haven-city-breath-of-peace-bike (h-bike-base)
+  ((turret-jm  joint-mod-rotate-local                 :inline)  ;; turns the nose and its gun (joint 4)
+   (turret     turret-control                         :inline)  ;; the front gun
+   (pursuit    mod-haven-city-breath-of-peace-pursuit :inline)  ;; Jak 2's pursuit of Jak
+   )
+  (:state-methods
+    hostile
+    )
+  )
+
+
+(defmethod init-collision! ((this mod-haven-city-breath-of-peace-bike))
+  "Jak 2's guard bike collision (allocate-and-init-cshape there): its spheres, with Jak 3's prim id
+   of the bikes' rider sphere (160, Jak 2's 96). Returns nothing; sets root."
+  (let ((s5-0 (new 'process 'collide-shape-moving this (collide-list-enum usually-hit-by-player))))
+    (set! (-> s5-0 dynam) (copy *standard-dynamics* 'process))
+    (set! (-> s5-0 reaction) cshape-reaction-default)
+    (set! (-> s5-0 no-reaction)
+          (the-as (function collide-shape-moving collide-query vector vector object) nothing)
+          )
+    (set! (-> s5-0 penetrate-using) (penetrate vehicle))
+    (let ((s4-0 (new 'process 'collide-shape-prim-group s5-0 (the-as uint 5) 0)))
+      (set! (-> s5-0 total-prims) (the-as uint 6))
+      (set! (-> s4-0 prim-core action) (collide-action solid))
+      (set-vector! (-> s4-0 local-sphere) 0.0 0.0 0.0 13312.0)
+      (set! (-> s5-0 root-prim) s4-0)
+      )
+    (let ((v1-11 (new 'process 'collide-shape-prim-sphere s5-0 (the-as uint 1))))
+      (set! (-> v1-11 prim-core action) (collide-action solid))
+      (set! (-> v1-11 transform-index) 0)
+      (set-vector! (-> v1-11 local-sphere) 0.0 0.0 4505.6 4300.8)
+      )
+    (let ((v1-13 (new 'process 'collide-shape-prim-sphere s5-0 (the-as uint 2))))
+      (set! (-> v1-13 prim-core action) (collide-action solid nav-sphere))
+      (set! (-> v1-13 transform-index) 0)
+      (set-vector! (-> v1-13 local-sphere) 0.0 0.0 -3686.4 4096.0)
+      (set! (-> v1-13 nav-radius) 7168.0)
+      )
+    (let ((v1-15 (new 'process 'collide-shape-prim-sphere s5-0 (the-as uint 160))))
+      (set! (-> v1-15 prim-core action) (collide-action solid))
+      (set! (-> v1-15 transform-index) 0)
+      (set-vector! (-> v1-15 local-sphere) 204.8 3276.8 1228.8 3276.8)
+      )
+    (let ((v1-17 (new 'process 'collide-shape-prim-sphere s5-0 (the-as uint 1))))
+      (set! (-> v1-17 prim-core action) (collide-action solid nav-sphere))
+      (set! (-> v1-17 transform-index) 0)
+      (set-vector! (-> v1-17 local-sphere) 0.0 0.0 9011.2 3686.4)
+      (set! (-> v1-17 nav-radius) 7168.0)
+      )
+    (let ((v1-19 (new 'process 'collide-shape-prim-sphere s5-0 (the-as uint 2))))
+      (set! (-> v1-19 prim-core action) (collide-action solid))
+      (set! (-> v1-19 transform-index) 0)
+      (set-vector! (-> v1-19 local-sphere) 0.0 -1638.4 -8192.0 3686.4)
+      )
+    (set! (-> s5-0 nav-radius) 16384.0)
+    (let ((v1-21 (-> s5-0 root-prim)))
+      (set! (-> s5-0 backup-collide-as) (-> v1-21 prim-core collide-as))
+      (set! (-> s5-0 backup-collide-with) (-> v1-21 prim-core collide-with))
+      )
+    (set! (-> s5-0 nav-flags) (nav-flags has-child-spheres))
+    (set! (-> this root) s5-0)
+    )
+  0
+  (none)
+  )
+
+(defmethod init-rbody-control! ((this mod-haven-city-breath-of-peace-bike))
+  "Skeleton (bop-guard-bike-blue-ag, in CTYPESA: the vehicle's level), physics
+   (*mod-haven-city-breath-of-peace-bike-constants*), the front gun on joint 4 (Jak 2's guard bike
+   turret has the Hellcat's settings), the guard mark (mod-haven-city-breath-of-peace-guard-init,
+   the squad's bike slot 4). Returns nothing."
+  (initialize-skeleton this *bop-guard-bike-blue-sg* (the-as pair 0))
+  (alloc-rbody-control! this *mod-haven-city-breath-of-peace-bike-constants*)
+  (init (-> this turret-jm) this (the-as uint 4) (joint-mod-base-flags attached))
+  (mod-haven-city-breath-of-peace-guard-init this (-> this pursuit) (-> this turret) 4)
+  0
+  (none)
+  )
+
+(defmethod vehicle-method-79 ((this mod-haven-city-breath-of-peace-bike))
+  "Joint mods: point the nose and its gun where the turret aims."
+  (update-joint-mod (-> this turret) (-> this turret-jm))
+  0
+  (none)
+  )
+
+(defmethod vehicle-method-94 ((this mod-haven-city-breath-of-peace-bike))
+  "Per-frame camera update while Jak flies the bike, extended with Jak 2's player gunnery
+   (mod-haven-city-breath-of-peace-gunnery)."
+  (mod-haven-city-breath-of-peace-gunnery this (-> this turret))
+  ((method-of-type hvehicle vehicle-method-94) this)
+  0
+  (none)
+  )
+
+(defmethod vehicle-method-133 ((this mod-haven-city-breath-of-peace-bike) (arg0 traffic-object-spawn-params))
+  "Rider spawn: a Freedom League pilot (in his bike stance) instead of a civilian."
+  (vehicle-rider-spawn this mod-haven-city-breath-of-peace-pilot arg0)
+  0
+  (none)
+  )
+
+(defmethod rbody-event-handler ((this mod-haven-city-breath-of-peace-bike) (arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
+  "Jak 2's guard vehicle events (mod-haven-city-breath-of-peace-guard-event), every other one to the
+   stock bike handler."
+  (case arg2
+    (('alert-begin 'alert-end 'end-pursuit)
+     (mod-haven-city-breath-of-peace-guard-event this (-> this pursuit) arg2 arg3)
+     )
+    (else
+      ((method-of-type h-bike-base rbody-event-handler) this arg0 arg1 arg2 arg3)
+      )
+    )
+  )
+
+(defmethod vehicle-method-130 ((this mod-haven-city-breath-of-peace-bike))
+  "Jak hit this AI-flown bike (mod-haven-city-breath-of-peace-guard-hit)."
+  (mod-haven-city-breath-of-peace-guard-hit this (-> this pursuit))
+  0
+  (none)
+  )
+
+;; hvehicle's active state, with Jak 2's search for an alerted bike's target
+(defstate active (mod-haven-city-breath-of-peace-bike)
+  :virtual #t
+  :post (behavior ()
+    (if (mod-haven-city-breath-of-peace-guard-active-post self (-> self pursuit))
+        (go-virtual hostile)
+        )
+    )
+  )
+
+;; Jak 2's vehicle-guard hostile: chase and shoot the target
+(defstate hostile (mod-haven-city-breath-of-peace-bike)
+  :virtual #t
+  :event vehicle-event-handler
+  :enter (behavior ()
+    (set-time! (-> self state-time))
+    )
+  :code sleep-code
+  :post (behavior ()
+    (mod-haven-city-breath-of-peace-guard-hostile-post self (-> self pursuit) (-> self turret))
+    )
+  )
+
+;; hvehicle's player-control state, after dropping the bike's alert and chase (Jak stole it)
+(defstate player-control (mod-haven-city-breath-of-peace-bike)
+  :virtual #t
+  :enter (behavior ()
+    (mod-haven-city-breath-of-peace-guard-board self (-> self pursuit))
+    (let ((t9-0 (-> (method-of-type hvehicle player-control) enter)))
+      (if t9-0
+          (t9-0)
+          )
+      )
+    )
+  )
+
+;; ---------------------------------------------------------------------------------------------
+;; Spawn and traffic counts
+;; ---------------------------------------------------------------------------------------------
+
+;; Hellcats and guard bikes out at once, each (traffic cap: 20 per type). Jak 2 added two from
+;; alert level 3.
 (defconstant MOD_HAVEN_CITY_BREATH_OF_PEACE_HELLCATS 3)
 (defconstant MOD_HAVEN_CITY_BREATH_OF_PEACE_HELLCATS_ALERT 5)
 
-(defun mod-haven-city-breath-of-peace-hellcat-spawn ((params traffic-object-spawn-params))
-  "vehicle-spawn (vehicle-manager.gc) for vehicle-type h-hellcat, but making this mod's class
-(mod-haven-city-breath-of-peace-hellcat) where vehicle-spawn takes the type h-hellcat names, which
-Haven City: New Dawn defines for Jak 2's city. Called by traffic-object-spawn's guard-car case
-(traffic-manager.gc). params: the traffic's spawn parameters. Returns the Hellcat, #f when its level
-(*traffic-info* vehicle-levels) is not loaded or no process is free. Side effects: the vehicle's
-process under *vehicle-manager*, its pilot (vehicle-method-133) when params asks for one."
+(defun mod-haven-city-breath-of-peace-vehicle-spawn ((cls type) (params traffic-object-spawn-params))
+  "vehicle-spawn (vehicle-manager.gc) for vehicle-type h-hellcat, but making the class cls
+(mod-haven-city-breath-of-peace-hellcat or -bike) where vehicle-spawn takes the type h-hellcat names,
+which Haven City: New Dawn defines for Jak 2's city. Called by traffic-object-spawn's guard-car and
+guard-bike cases (traffic-manager.gc). Both take h-hellcat's vehicle level (CTYPESA: their art).
+Returns the vehicle, or #f when that level is not loaded or no process is free. Side effects: the
+vehicle's process under *vehicle-manager*, its pilot (vehicle-method-133) when params asks for one."
   (let ((vt (vehicle-type h-hellcat))
         (ship (the-as process #f))
         )
     (when (level-get *level* (-> *traffic-info* vehicle-levels vt))
-      (let ((proc (get-process *default-dead-pool* mod-haven-city-breath-of-peace-hellcat #x4000 1)))
+      (let ((proc (get-process *default-dead-pool* cls #x4000 1)))
         (when proc
           ((method-of-type process activate) proc *vehicle-manager* "vehicle" (the-as pointer #x70004000))
           (run-now-in-process proc vehicle-init-by-other vt params)
           (when (-> proc ppointer)
             (set! ship (-> proc ppointer 0))
-            (when (logtest? (-> params flags) (traffic-spawn-flags tsf5))
+            (when (and (= cls mod-haven-city-breath-of-peace-hellcat) (logtest? (-> params flags) (traffic-spawn-flags tsf5)))
               (send-event (handle->process (-> *vehicle-info* handle-by-vehicle-type vt)) 'go-die)
               (set! (-> *vehicle-info* handle-by-vehicle-type vt) (process->handle ship))
               )
@@ -1084,19 +1376,55 @@ process under *vehicle-manager*, its pilot (vehicle-method-133) when params asks
     )
   )
 
+(defun mod-haven-city-breath-of-peace-hellcat-spawn ((params traffic-object-spawn-params))
+  "traffic-object-spawn's guard-car case: a Hellcat (mod-haven-city-breath-of-peace-vehicle-spawn).
+Returns it, or #f."
+  (mod-haven-city-breath-of-peace-vehicle-spawn mod-haven-city-breath-of-peace-hellcat params)
+  )
+
+(defun mod-haven-city-breath-of-peace-bike-spawn ((params traffic-object-spawn-params))
+  "traffic-object-spawn's guard-bike case: a guard bike (mod-haven-city-breath-of-peace-vehicle-spawn).
+Returns it, or #f."
+  (mod-haven-city-breath-of-peace-vehicle-spawn mod-haven-city-breath-of-peace-bike params)
+  )
+
+(defun mod-haven-city-breath-of-peace-guard-counts ((this ff-squad-control) (tt traffic-type) (n int))
+  "Set the pool (want-count) and the activation caps of the traffic type tt to n, which stock code
+zeroes every frame; the caps stay zero while the alert ends (its ending phase zeroed them already
+this frame). Returns nothing."
+  (let ((ti (-> this traffic object-type-info-array tt)))
+    (set! (-> ti want-count) n)
+    (when (not (and *mod-haven-city-breath-of-peace-alert*
+                    (logtest? (-> this alert-state flags) (squad-alert-flag alert-ending))
+                    )
+               )
+      (dotimes (m 3)
+        (set! (-> ti target-counts m) n)
+        )
+      )
+    )
+  (none)
+  )
+
 (defun mod-haven-city-breath-of-peace-hellcat-update ((this ff-squad-control))
-  "Hellcat traffic bookkeeping. While the toggle is on and CTYPESA (art) is loaded: register its level
-   for vehicle-type h-hellcat (lwide-deactivate clears it when CTYPESA unloads) and set the guard-car
-   pool and activation caps, which stock code zeroes every frame. Toggle off: clear both and recall
-   the Hellcats out."
+  "Hellcat and guard bike traffic bookkeeping. While the toggle is on and CTYPESA (art) is loaded:
+   register its level for vehicle-type h-hellcat (the guard-car traffic type follows it,
+   update-level-info) and for the guard-bike traffic type (no vehicle type maps to it), which a
+   traffic restart (death, checkpoint) or lwide-deactivate clears, and set both types' pools and
+   caps (mod-haven-city-breath-of-peace-guard-counts). Toggle off: clear them and recall the
+   vehicles. Returns nothing."
   (let ((info *traffic-info*)
-        (ti (-> this traffic object-type-info-array (traffic-type guard-car)))
+        (car (-> this traffic object-type-info-array (traffic-type guard-car)))
+        (bike (-> this traffic object-type-info-array (traffic-type guard-bike)))
         )
     (cond
       ((and *mod-haven-city-breath-of-peace-hellcats* (= (level-status? *level* 'ctypesa #f) 'active))
-       ;; also after a traffic restart (death, checkpoint), which resets every type's level to #f
-       (when (or (!= (-> info vehicle-levels (vehicle-type h-hellcat)) 'ctypesa) (!= (-> ti level) 'ctypesa))
+       (when (or (!= (-> info vehicle-levels (vehicle-type h-hellcat)) 'ctypesa)
+                 (!= (-> car level) 'ctypesa)
+                 (!= (-> bike level) 'ctypesa)
+                 )
          (set! (-> info vehicle-levels (vehicle-type h-hellcat)) 'ctypesa)
+         (set! (-> info traffic-object-levels (traffic-type guard-bike)) 'ctypesa)
          (update-level-info (the-as level #f))
          )
        (let ((n (if (and *mod-haven-city-breath-of-peace-alert* (>= (-> this alert-state level) (the-as uint 3)))
@@ -1105,27 +1433,23 @@ process under *vehicle-manager*, its pilot (vehicle-method-133) when params asks
                     )
                 )
              )
-         (set! (-> ti want-count) n)
-         ;; the alert's ending phase zeroed the caps already this frame: keep that block
-         (when (not (and *mod-haven-city-breath-of-peace-alert*
-                         (logtest? (-> this alert-state flags) (squad-alert-flag alert-ending))
-                         )
-                    )
-           (dotimes (m 3)
-             (set! (-> ti target-counts m) n)
-             )
-           )
+         (mod-haven-city-breath-of-peace-guard-counts this (traffic-type guard-car) n)
+         (mod-haven-city-breath-of-peace-guard-counts this (traffic-type guard-bike) n)
          )
        )
       (else
-        (set! (-> ti want-count) 0)
+        (set! (-> car want-count) 0)
+        (set! (-> bike want-count) 0)
         (dotimes (m 3)
-          (set! (-> ti target-counts m) 0)
+          (set! (-> car target-counts m) 0)
+          (set! (-> bike target-counts m) 0)
           )
-        (when (-> info vehicle-levels (vehicle-type h-hellcat))
+        (when (or (-> info vehicle-levels (vehicle-type h-hellcat)) (-> info traffic-object-levels (traffic-type guard-bike)))
           (set! (-> info vehicle-levels (vehicle-type h-hellcat)) #f)
+          (set! (-> info traffic-object-levels (traffic-type guard-bike)) #f)
           (update-level-info (the-as level #f))
           (send-event *traffic-manager* 'deactivate-by-type (traffic-type guard-car))
+          (send-event *traffic-manager* 'deactivate-by-type (traffic-type guard-bike))
           )
         )
       )

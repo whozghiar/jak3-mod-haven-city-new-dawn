@@ -9,23 +9,32 @@ live in the Lisp wiki ([`.agents/skills/goal-lisp/wiki/`](../../../.agents/skill
 
 ## 1. Features
 
-All four ship off. They are switched in [L3 + SELECT] > Mods > Haven City: New Dawn > Breath of Peace
-(Jak 3's city) and can be combined freely. Peace and the mod's Praxis invasion exclude each other:
-switching one on switches the other off.
+The mode is off at each boot. Its entry of the Mods menu, [L3 + SELECT] > Mods > Breath of Peace,
+opens on "Enabled"; the two other entries are greyed out while it is off. It is one of Haven City:
+New Dawn's three modes, one at a time: switching it on switches New Dawn and the Praxis invasion
+off, and switching either of those on switches it off.
 
-| Toggle | Effect |
+| Entry | Effect |
 |---|---|
+| Enabled | The mode on: the Freedom League's patrols of Jak 2's Hellcats and guard bikes, and the busier streets. Off also switches the two entries below off |
 | Peace in Haven City | Freedom League guards in every district, Metal Head zone included. Citizens in every district except the Metal Head zone. No Krimson Guard robots and no Metal Heads (traffic and flitter spawners). Steps aside while a mission drives the city's factions. |
-| Jak 2 alert system | Jak 2's wanted level: hitting a civilian or attacking a guard starts an alert (levels 0-4), guards then hunt Jak, the city plays its battle music and the minimap pulses red. Every 8 kills raise the level. The alert lasts 30 s after the last offence (faster while Jak hides), then ends once no guard or Hellcat hunts anymore. |
-| Freedom League Hellcats | Three Hellcats piloted by Freedom League guards fly in the city's air traffic (five from alert level 3). With the alert system on they chase and shoot Jak from alert level 2, or when he attacks one. Jak can steal one like a city car: its pilot is knocked off and turns into a guard on foot, which raises the alert to 2. Flying it, Jak fires its front gun with R1. |
+| Jak 2 Alert System | Jak 2's wanted level: hitting a civilian or attacking a guard starts an alert (levels 0-4), guards then hunt Jak, the city plays its battle music and the minimap pulses red. Every 8 kills raise the level. The alert lasts 30 s after the last offence (faster while Jak hides), then ends once no guard, Hellcat or guard bike hunts anymore. |
+
+What "Enabled" brings:
+
+| Feature | Effect |
+|---|---|
+| Patrols | Three Hellcats and three guard bikes, Jak 2's models recolored Freedom League blue, fly in the city's air traffic, each with a Freedom League guard at the controls (five of each from alert level 3). With the alert on they chase and shoot Jak from alert level 2, or when he attacks one. Jak can steal one like a city car: its pilot is knocked off and turns into a guard on foot, which raises the alert to 2. Flying it, Jak fires its front gun with R1. |
 | Busier streets | Citizen pools 16 male, 16 female, 10 fat (stock 10, 10, 3), so about one citizen in four is a fat citizen. Guard caps x1.7 (11 instead of 7 at alert level 0). Only types the story currently allows get more. |
+
+![Jak 2's guard bike and Hellcat in Freedom League blue, parked side by side in Jak 3's port](../../img/mod/bop-patrols.jpg)
 
 ## 2. Files
 
 | File | DGO | Role |
 |---|---|---|
-| `goal_src/jak3/pc/features/haven-city-breath-of-peace-menu.gc` | GAME | The four toggles and their submenu, added to Haven City: New Dawn's entry of the Mods menu. Also the data the city code points GAME structures at (the peace borrow alias, the saved stock aliases), so nothing dangles when CWI unloads. |
-| `goal_src/jak3/levels/city/haven-city-breath-of-peace/haven-city-breath-of-peace.gc` | CWI | All gameplay code: peace, the alert port, the Hellcat class and its pilot, the crowd pools. Linked right after `ctywide-init.o`. Left out of the DGO of New Dawn's Jak 2 city, which links CWI's other objects (the `traffic.skip` list of `custom_assets/jak3/ports/jak2-haven-city/port.jsonc`). |
+| `goal_src/jak3/pc/features/haven-city-breath-of-peace-menu.gc` | GAME | The mode's switch (`mod-haven-city-breath-of-peace-set-enabled`), its options and its entry of the Mods menu (slug `haven-city-new-dawn-2-breath-of-peace`, after New Dawn's). Also the data the city code points GAME structures at (the peace borrow alias, the saved stock aliases), so nothing dangles when CWI unloads. |
+| `goal_src/jak3/levels/city/haven-city-breath-of-peace/haven-city-breath-of-peace.gc` | CWI | All gameplay code: peace, the alert port, the Hellcat and guard bike classes and their pilot, the crowd pools. Linked right after `ctywide-init.o`. Left out of the DGO of New Dawn's Jak 2 city, which links CWI's other objects (the `traffic.skip` list of `custom_assets/jak3/ports/jak2-haven-city/port.jsonc`). |
 
 Vanilla touch points, each marked `MOD haven-city-breath-of-peace`. New Dawn's Jak 2 city links the
 city's vanilla files without the mode's CWI code, so each hook that calls into that code asks
@@ -35,11 +44,12 @@ city's vanilla files without the mode's CWI code, so each hook that calls into t
 |---|---|
 | `levels/city/common/ff-squad-control.gc` | `update` runs the mod's alert instead of `ff-squad-control-method-45` while the alert toggle is on, then calls the mod's per-frame entry point. |
 | `levels/city/traffic/citizen/guard.gc` | `damage-enemy-from-attack!`: an attack by Jak on a guard raises the alert to 1 (alert toggle only). |
-| `levels/city/traffic/traffic-manager.gc` | `traffic-object-spawn`: a `guard-car` case spawning the mode's Hellcat (`mod-haven-city-breath-of-peace-hellcat-spawn`). Stock never spawns `guard-car` (want-count 0). |
+| `levels/city/traffic/traffic-manager.gc` | `traffic-object-spawn`: a `guard-car` case spawning the mode's Hellcat (`mod-haven-city-breath-of-peace-hellcat-spawn`) and a `guard-bike` case spawning its guard bike (`mod-haven-city-breath-of-peace-bike-spawn`). Stock spawns neither (want-count 0). |
 | `levels/city/ctywide-obs.gc` | `flitter-spawner`: no flitter while peace is enforced. |
 | `dgos/game.gd`, `dgos/cwi.gd` | The two new objects. |
-| `dgos/ctypesa.gd` | Hellcat texture pages 950/951 and `hellcat-ag`, art block kept sorted by decreasing size. |
-| `decompiler/config/jak3/jak3_config.jsonc` | `extra_art_groups_by_dgo`: `hellcat-ag` baked into `ctypesa.fr3`. |
+| `dgos/ctypesa.gd` | `bop-hellcat-blue-ag` and `bop-guard-bike-blue-ag`, art block kept sorted by decreasing size. |
+| `game.gp` | `build-actor` of the two models. |
+| `custom_assets/jak3/models/models.jsonc` | The two models' recipe for master-dev's `mod_models`: Jak 2's `LWIDEA.DGO` rip, its Hellcat and its guard bike (the bike's primitives only), recolored red to blue on the textures named (hues -15 to 15, rotated 217 degrees, saturation 0.3 or more). |
 
 Jak 3's `cgo-file` finds a new `.gc` by name under `goal_src/jak3` (`set-gsrc-folder!` indexes the
 tree), so `game.gp` needs no change.
@@ -92,40 +102,49 @@ method-45:
 Turning the toggle on or off resets the alert state, so an alert Jak 3 raised silently before is
 not inherited.
 
-### 3.3 The Hellcats
+### 3.3 The Hellcats and guard bikes
 
-Jak 3 declares `h-hellcat`, maps it to traffic type `guard-car` and ships `*h-hellcat-constants*`
-and `skel-h-hellcat`, but never defines the class nor loads its art (`CTYCARC`). The mod:
+Jak 3 declares `h-hellcat`, maps it to traffic type `guard-car` and ships `*h-hellcat-constants*`,
+but never defines the class nor loads a Hellcat in its city; its traffic type `guard-bike` has no
+vehicle type at all. The mode:
 
-- defines the class, `mod-haven-city-breath-of-peace-hellcat` (Jak 3's own name `h-hellcat` stays
-  New Dawn's: its Jak 2 city defines an `h-hellcat` of its own, and a type name has one layout), on
-  `h-car-base`, with `h-hellcat`'s vehicle type, constants and skeleton; its own copy of
-  `vehicle-spawn` spawns it. It has the collision Jak 3's own `h-warf` uses on the same
-  art, and Jak 2's front turret (joint 4) firing `guard-shot`;
-- spawns a pilot, `mod-haven-city-breath-of-peace-pilot`: a `vehicle-rider` on the Freedom League guard
-  model, in the seated stance (`crimson-guard-car-stance-ja`). `crimson-guard-ag` holds every mesh
-  variant at once (blue and dark guard bodies, weapons): the pilot sets the masks a guard on foot
-  sets in `crimson-guard-method-267` (hide bits 1-4, show 3), without a weapon;
-- ships `hellcat-ag` in `CTYPESA`, the guards' borrow level, so pilot and ship always load
-  together without a fourth small borrow slot (the borrow manager caps them at 3);
-- registers `vehicle-levels` slot `h-hellcat` to `ctypesa` while that level is loaded
-  (`lwide-deactivate` clears it on unload) and sets the `guard-car` pool and caps each frame;
-- ports Jak 2's guard-vehicle pursuit: line of sight through `squad-control-method-17`, pursuit
-  through `vehicle-method-104`/`105`, intercept steering through the controller's direct mode,
-  turret bursts with the alert level's Hellcat settings, give-up after 8 s out of sight;
-- lets Jak steal it: `*h-hellcat-constants*` uses the city cars' pilot stance and vehicle type, so
-  the stock boarding code works once the `no-hijack` flag is left off. The stock code knocks the
-  pilot off (`target-pilot.gc`); his `vr3` flag turns him into a guard on foot and raises the alert
-  to 2. Entering `player-control` drops the Hellcat's alert and chase, so the alert stops counting
-  it as a hunter. While Jak flies it, the game holds `ctypesa` loaded (`'player-enter-vehicle`
-  sets `borrow-hold-perm` to the type's level);
+- defines two classes, `mod-haven-city-breath-of-peace-hellcat` on `h-car-base` and
+  `mod-haven-city-breath-of-peace-bike` on `h-bike-base` (Jak 3's own name `h-hellcat` stays New
+  Dawn's: its Jak 2 city defines an `h-hellcat` of its own, and a type name has one layout). Its own
+  copy of `vehicle-spawn` makes either one with `h-hellcat`'s vehicle type. The Hellcat has the
+  collision Jak 3's `h-warf` uses on the same art and `*h-hellcat-constants*`; the bike Jak 2's guard
+  bike collision and a copy of Jak 3's `*h-bike-a-constants*` with Jak 2's guard bike settings
+  (`guard-bike` object type). Each has Jak 2's front turret firing `guard-shot`;
+- draws Jak 2's models, made from the player's Jak 2 disc by master-dev's `mod_models`
+  (`bop-hellcat-blue`, `bop-guard-bike-blue`) and built into `CTYPESA`, the guards' borrow level, so
+  pilot and vehicle always load together without a fourth small borrow slot (the borrow manager caps
+  them at 3);
+- spawns a pilot, `mod-haven-city-breath-of-peace-pilot`: a `vehicle-rider` on the Freedom League
+  guard model, seated (`crimson-guard-car-stance-ja` in a Hellcat, `crimson-guard-bike-stance-ja` on a
+  guard bike).
+  `crimson-guard-ag` holds every mesh variant at once (blue and dark guard bodies, weapons): the pilot
+  sets the masks a guard on foot sets in `crimson-guard-method-267` (hide bits 1-4, show 3), without
+  a weapon;
+- registers `vehicle-levels` slot `h-hellcat` and `traffic-object-levels` slot `guard-bike` to
+  `ctypesa` while that level is loaded (a traffic restart or `lwide-deactivate` clears them) and
+  sets both types' pools and caps each frame: 3, or 5 from alert level 3. Off, it clears them and
+  recalls the vehicles (`'deactivate-by-type`);
+- ports Jak 2's guard-vehicle pursuit, shared by both classes: line of sight through
+  `squad-control-method-17`, pursuit through `vehicle-method-104`/`105`, intercept steering through
+  the controller's direct mode, turret bursts with the alert level's Hellcat settings, give-up after
+  8 s out of sight;
+- lets Jak steal one: both use the city vehicles' pilot stance, so the stock boarding code works once
+  the `no-hijack` flag is left off. The stock code knocks the pilot off (`target-pilot.gc`); his
+  `vr3` flag turns him into a guard on foot and raises the alert to 2. Entering `player-control`
+  drops the vehicle's alert and chase, so the alert stops counting it as a hunter. While Jak flies
+  it, the game holds `ctypesa` loaded (`'player-enter-vehicle` sets `borrow-hold-perm` to the type's
+  level);
 - gives Jak its gun: `vehicle-method-94`, the per-frame camera update while he flies it, aims the
   front gun 40 m straight ahead with no spread and fires on R1 every 0.35 s (Jak 2 vehicle-guard
-  player gunnery). R1 is free on the Hellcat (constants flag `#x800` off, which would map it to
-  the L1 action); R2 still changes altitude. The rounds are owned by Jak, so they raise the alert
-  like his own shots.
+  player gunnery). R1 is free (constants flag `#x800` off, which would map it to the L1 action); R2
+  still changes altitude. The rounds are owned by Jak, so they raise the alert like his own shots.
 
-Without peace, Hellcats only patrol where Freedom League guards may spawn (they share the guards'
+Without peace, the patrols only fly where Freedom League guards may spawn (they share the guards'
 faction slot and art level).
 
 ### 3.4 Busier streets
@@ -137,7 +156,7 @@ in `restore-default-settings`, to pool - 1 from the pools of that moment: when t
 the fat citizen's pool is 1, so its cap is 0 until a later restore brings it to 2. That is why fat
 citizens are rare.
 
-With the toggle on, the mod rewrites pool and cap of the three citizen types each frame after
+With the mode on, the mod rewrites pool and cap of the three citizen types each frame after
 method-22 (16/15, 16/15, 10/9), multiplies the guard caps by 1.7 through `guard-target-level` and
 gives guards a pool of cap + 4 (engine cap: 20 per type). A type whose stock pool is 0 (turned off
 by the story or a mission) is left alone. Switching off restores multiplier 1.0 and caps of pool - 1.
@@ -146,7 +165,8 @@ War-mode territories keep their own caps.
 ## 4. Rebuild and tests
 
 The mode builds with the rest of Haven City: New Dawn ([its guide, 8](haven_city_new_dawn_readme.md#8-building-and-testing)):
-`task extract` bakes `hellcat-ag` into `out/jak3/fr3/ctypesa.fr3`. Its smoke scenarios are in
+`task modding-models` makes the two models, then `task extract` bakes them into
+`out/jak3/fr3/ctypesa.fr3`. Its smoke scenarios are in
 [`haven-city-breath-of-peace_smoke.gc`](haven-city-breath-of-peace_smoke.gc), their results in the
 mod's [test notebook](haven_city_new_dawn_tests.md); the checks below are the ones played by hand.
 
@@ -154,22 +174,23 @@ mod's [test notebook](haven_city_new_dawn_tests.md); the checks below are the on
 
 | Check | Expected |
 |---|---|
-| All toggles off | Stock Haven City. |
+| Mode off | Stock Haven City. |
 | Peace on, in a KG or Metal Head district | Robots and Metal Heads vanish. Guards walk in. Citizens appear in KG districts, not in the Metal Head zone. |
 | Peace on, start a city mission with enemies (port fight, HQ defence) | The mission's enemies spawn: peace steps aside. |
 | Alert on, shoot a civilian | Minimap ring pulses red, battle music starts, guards attack Jak. |
 | Alert on, wait about 30 s away from guards | Guards stand down, music and minimap return to normal. |
-| Hellcats on | Hellcats with a guard at the controls fly the traffic lanes. |
-| Hellcats and alert on, shoot a Hellcat | It chases Jak and fires its front gun. |
-| Hellcat pilot | Blue guard, no dark guard mesh, no weapon. |
-| Steal a Hellcat (triangle) | Jak flies it; the pilot drops as a guard on foot and the alert reaches 2. |
-| Fly a stolen Hellcat, hold R1 | The front gun fires straight ahead about three times a second. |
-| Busier streets on | Noticeably more citizens and guards, about one fat citizen in four. |
+| Mode on | Blue Hellcats and guard bikes with a guard at the controls fly the traffic lanes. |
+| Alert on, shoot a Hellcat or a guard bike | It chases Jak and fires its front gun. |
+| A pilot | Blue guard, no dark guard mesh, no weapon. |
+| Steal a Hellcat or a guard bike (triangle) | Jak flies it; the pilot drops as a guard on foot and the alert reaches 2. |
+| Fly a stolen one, hold R1 | The front gun fires straight ahead about three times a second. |
+| Mode on, the streets | Noticeably more citizens and guards, about one fat citizen in four. |
 | Die during an alert | Respawn without the alert, Hellcats still spawn. |
 
 ## 6. Known limits
 
 - Jak 2's Dark Jak alert triggers (transforming raised the alert) are not ported.
 - Jak 2's alarm sound effect is not played: the alert uses the battle music only.
-- Jak cannot use his own gun while flying a Hellcat (constants flag `#x20` off, unlike the city
-  cars): the Hellcat's front gun replaces it.
+- Jak cannot use his own gun while flying a Hellcat or a guard bike (constants flag `#x20` off,
+  unlike the city cars): the vehicle's front gun replaces it.
+- A Hellcat or a guard bike stolen and flown is played by hand only: no scenario boards one.

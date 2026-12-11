@@ -114,6 +114,12 @@
 (hash-table-set! *file-entry-map* "pki-hover-red-ag.go" #f)
 (hash-table-set! *file-entry-map* "pki-hover-blue-ag.go" #f)
 
+;; og:haven-city-breath-of-peace added: Breath of Peace's Hellcat and guard bike in Jak 3's city
+;; (ctypesa.gd), built by build-actor below from models.jsonc's models: pre-marked so that cgo-file
+;; doesn't look for them in the decompiler's output
+(hash-table-set! *file-entry-map* "bop-hellcat-blue-ag.go" #f)
+(hash-table-set! *file-entry-map* "bop-guard-bike-blue-ag.go" #f)
+
 (cgo-file "game.gd" '("$OUT/obj/gcommon.o" "$OUT/obj/gstate.o" "$OUT/obj/gstring.o" "$OUT/obj/gkernel.o"))
 
 ;; note: some of these dependencies are slightly wrong because cgo-file doesn't really handle
@@ -468,6 +474,8 @@
 (build-actor "pki-kg-yellow-gl" :framerate 15.0 :joint-channel 8)
 (build-actor "pki-hover-red" :framerate 15.0)
 (build-actor "pki-hover-blue" :framerate 15.0)
+(build-actor "bop-hellcat-blue" :framerate 15.0)
+(build-actor "bop-guard-bike-blue" :framerate 15.0)
 
 ;; og:praxis-kg-invasion added: the invasion's fight music, Jak 2's fight against Baron Praxis
 ;; (Jak 2's DANGER4.MUS, drill-baron.gc's 'danger4), copied from the player's Jak 2 disc as

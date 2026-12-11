@@ -469,3 +469,6 @@ graphify-out/*
 /custom_assets/jak3/models/ctypesa/pki-*-lod0.glb
 /custom_assets/jak3/models/ctypesc/pki-*-lod0.glb
 /custom_assets/jak3/music/PKIDANG4.MUS
+# Breath of Peace: the Hellcat and guard bike made from the player's Jak 2 disc by task modding-models
+/custom_assets/jak3/models/custom_levels/bop-*.glb
+/custom_assets/jak3/models/ctypesa/bop-*-lod0.glb

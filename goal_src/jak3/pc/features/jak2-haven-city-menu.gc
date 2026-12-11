@@ -4,7 +4,7 @@
 #|
 
   jak2-haven-city-menu.gc -- Mods menu entry for Haven City: New Dawn (registered as
-  haven-city-new-dawn, the launcher catalog key; the files keep the jak2-haven-city prefix).
+  haven-city-new-dawn-1, after the launcher catalog key; the files keep the jak2-haven-city prefix).
 
   Jak 2's Haven City is rebuilt as custom levels like Jak 2's: the city-wide hub
   `havenj2` (custom_assets/jak3/levels/havenj2) and one level per district
@@ -24,15 +24,17 @@
   The weather of the whole game is picked in the Mods menu's Misc options > Weather
   (pc/features/mods-menu.gc, every mod's).
 
-  The menu: the mod's switch (*mod-jak2-haven-city-enabled*, off by default); the war of Jak 2's
-  world ("KG-Guard vs Freedom Fighters"); the warps to Jak 2's world (to Jak 2's city: its underground hideout, by
-  district, outside the city); these greyed out while the mod is off. Then the time of day of Jak
-  2's levels, usable with the mod off too. The traffic, its Hellcats and guard
-  bikes, and Jak 2's alert are always on in Jak 2's levels (jak2-haven-city-world.gc).
+  The menu: the mod's switch ("Enabled", *mod-jak2-haven-city-enabled*, off by default); the war of
+  Jak 2's world ("War between KG and FF"); the warps to Jak 2's world (its time gate's arrival in the
+  hideout, by district, outside the city); the time of day of Jak 2's levels. All greyed out while
+  the mod is off. Switching the mod off while Jak is in Jak 2's levels brings him back to Jak 3's
+  Freedom HQ (mod-jak2-haven-city-set-enabled). The traffic, its Hellcats and guard bikes, and Jak
+  2's alert are always on in Jak 2's levels (jak2-haven-city-world.gc).
 
-  Last, the two modes of Jak 3's own city merged into this mod, each a submenu its own file adds
-  (mod-jak2-haven-city-menu-add): Breath of Peace (haven-city-breath-of-peace-menu.gc) and the
-  Praxis invasion (praxis-kg-invasion.gc). Their Peace and Invasion switches exclude each other.
+  The two modes of Jak 3's own city merged into this mod are entries of the Mods menu of their own,
+  registered under slugs that sort after this one: Breath of Peace (haven-city-breath-of-peace-menu.gc)
+  and the Praxis invasion (praxis-kg-invasion.gc). One of the three runs at a time: switching one on
+  switches the other two off.
 
 |#
 
@@ -45,6 +47,10 @@
 ;; defined in jak2-haven-city-war.gc, which GAME loads after this file
 (define-extern *mod-jak2-haven-city-war* symbol)
 (define-extern mod-jak2-haven-city-set-war (function symbol none))
+;; the two modes of Jak 3's city (haven-city-breath-of-peace-menu.gc, praxis-kg-invasion.gc), which
+;; GAME loads after this file
+(define-extern mod-haven-city-breath-of-peace-set-enabled (function symbol none))
+(define-extern mod-praxis-kg-invasion-set (function symbol none))
 
 ;; The mod's flags are the shared popup-menu-flag: a disabled one is drawn grey and ignores a
 ;; confirm (pc/util/popup-menu.gc); their on-confirm lambdas also check the mod's switch.
@@ -90,17 +96,24 @@ cycle, any negative hour)."
 
 (define *mod-jak2-haven-city-menu*
   (new 'static 'popup-menu-submenu :label "Haven City: New Dawn"
-    ;; 4 entries here, room for the 2 submenus mod-jak2-haven-city-menu-add puts after them
-    :entries (new 'static 'boxed-array :type popup-menu-entry :length 4 :allocated-length 6
-      ;; the mod's switch: the Freedom HQ's time gate, the weather, the entries below (each greyed out
-      ;; while the mod is off, an entry-disabled? lambda: a static field can't name a function)
-      (new 'static 'popup-menu-flag :label "Mod enabled"
+    :entries (new 'static 'boxed-array :type popup-menu-entry
+      ;; the mod's switch: the Freedom HQ's time gate and the entries below (each greyed out while the
+      ;; mod is off, an entry-disabled? lambda: a static field can't name a function). Switching it on
+      ;; switches Breath of Peace and the Praxis invasion off: one mode at a time.
+      (new 'static 'popup-menu-flag :label "Enabled"
            :is-toggled? (lambda () *mod-jak2-haven-city-enabled*)
-           :on-confirm (lambda () (mod-jak2-haven-city-set-enabled (not *mod-jak2-haven-city-enabled*)) (none))
+           :on-confirm (lambda ()
+                         (when (not *mod-jak2-haven-city-enabled*)
+                           (mod-haven-city-breath-of-peace-set-enabled #f)
+                           (mod-praxis-kg-invasion-set #f)
+                           )
+                         (mod-jak2-haven-city-set-enabled (not *mod-jak2-haven-city-enabled*))
+                         (none)
+                         )
            )
       ;; the war mode (jak2-haven-city-war.gc): Krimzon Guards against the Freedom League, in Jak 2's
       ;; city and its places; greyed out and inert while the mod is off
-      (new 'static 'popup-menu-flag :label "KG-Guard vs Freedom Fighters"
+      (new 'static 'popup-menu-flag :label "War between KG and FF"
            :entry-disabled? (lambda () (not *mod-jak2-haven-city-enabled*))
            :is-toggled? (lambda () *mod-jak2-haven-city-war*)
            :on-confirm (lambda ()
@@ -114,8 +127,8 @@ cycle, any negative hour)."
       (new 'static 'popup-menu-submenu :label "Warp to Haven City (Jak 2)"
         :entry-disabled? (lambda () (not *mod-jak2-haven-city-enabled*))
         :entries (new 'static 'boxed-array :type popup-menu-entry
-          ;; to Jak 2's city: its underground hideout
-          (new 'static 'popup-menu-button :label "Warp to Jak 2"
+          ;; to Jak 2's city: its underground hideout, where Jak comes out of the time gate
+          (new 'static 'popup-menu-button :label "Warp to Jak 2 Portal"
                :entry-disabled? (lambda () (not *mod-jak2-haven-city-enabled*))
                :on-confirm (lambda () (mod-jak2-haven-city-warp "hj2-hideout-start") (none))
                )
@@ -169,9 +182,10 @@ cycle, any negative hour)."
             )
           )
         )
-      ;; the hour of Jak 2's levels (jak2-haven-city-world.gc), usable with the mod off too; the
-      ;; weather is the Mods menu's Misc options > Weather
-      (new 'static 'popup-menu-submenu :label "Time of day (Jak 2's levels)"
+      ;; the hour of Jak 2's levels (jak2-haven-city-world.gc); the weather is the Mods menu's Misc
+      ;; options > Weather
+      (new 'static 'popup-menu-submenu :label "Time of day (Jak 2)"
+        :entry-disabled? (lambda () (not *mod-jak2-haven-city-enabled*))
         :entries (new 'static 'boxed-array :type popup-menu-entry
           (mod-jak2-haven-city-hour-flag "Morning (9:00)" 9)
           (mod-jak2-haven-city-hour-flag "Noon (12:00)" 12)
@@ -185,35 +199,11 @@ cycle, any negative hour)."
     )
   )
 
-(defun mod-jak2-haven-city-menu-add ((entry popup-menu-entry))
-  "Called at load by the files of the modes of Jak 3's city merged into this mod (Breath of Peace,
-the Praxis invasion): puts entry, their submenu, at the end of this mod's menu, or in place of the
-entry with the same label (a reload of that file). An entry past the array's room is dropped.
-Returns nothing."
-  (let ((arr (-> *mod-jak2-haven-city-menu* entries))
-        (slot -1)
-        )
-    (dotimes (i (-> arr length))
-      (if (string= (-> arr i label) (-> entry label))
-          (set! slot i)
-          )
-      )
-    (cond
-      ((>= slot 0)
-       (set! (-> arr slot) entry)
-       )
-      ((< (-> arr length) (-> arr allocated-length))
-       (+! (-> arr length) 1)
-       (set! (-> arr (+ (-> arr length) -1)) entry)
-       )
-      )
-    )
-  (none)
-  )
-
 (defun mod-jak2-haven-city-build-menu ()
   "Return this mod's entry for the Mods menu. Called on every rebuild."
   (the-as popup-menu-entry *mod-jak2-haven-city-menu*)
   )
 
-(mods-menu-register "haven-city-new-dawn" mod-jak2-haven-city-build-menu)
+;; "-1": string<=? (the menu's sort) holds a prefix equal to the longer string both ways, so the
+;; slugs of the mod's three entries share their length up to their numbers
+(mods-menu-register "haven-city-new-dawn-1" mod-jak2-haven-city-build-menu)
