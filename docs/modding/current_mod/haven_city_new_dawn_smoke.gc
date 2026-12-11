@@ -8,7 +8,7 @@
 ;;   task compile-check
 ;;   python scripts/modding/smoke_test.py run jak3 <test name> --timeout 300   (with the user's go-ahead)
 ;;   python scripts/modding/smoke_test.py remove jak3
-;; Every scenario boots in debug (save slot 1), switches the mod (and the war, or not) on through the
+;; Every debug scenario boots, loads save slot 1, switches the mod (and the war, or not) on through the
 ;; Mods menu's own functions, warps through a continue point of the mod and saves nothing.
 ;; "SMOKE PASS ..." and "SMOKE FAIL ..." are the results, "SMOKE step ..." marks each action, "SMOKE
 ;; DONE" ends the run. Frames of a motion are saved as smoke-rec-<clip>-<n>.png (640 x 360, one every
@@ -896,10 +896,31 @@ the menu."
   (process-mask-clear! (-> self mask) pause menu progress)
   (set! (-> self clock) (-> *display* real-clock))
   (format 0 "SMOKE start scenario ~D~%" SMOKE_SCENARIO)
-  ;; a debug boot loads save slot 1: wait for Jak, then for the level around him
+  ;; The boot loads no save (New Dawn's play-boot as master-dev's since 2026-10-10): a debug boot
+  ;; starts in the desert with Jak, a retail boot plays the title and the opening scene, where Jak
+  ;; comes out in the desert too (wasintro). Once he is out, load save slot 1 (the city's traffic
+  ;; depends on the story's progress), wait for the load's process to end, then for Jak and the level
+  ;; around him. Without Jak after 20 s the scenario goes on without a save.
   (let ((t0 (-> *display* real-clock frame-counter)))
-    (until (and *target* (> (- (-> *display* real-clock frame-counter) t0) (seconds 8)))
+    (until (or (and *target* (> (- (-> *display* real-clock frame-counter) t0) (seconds 8)))
+               (> (- (-> *display* real-clock frame-counter) t0) (seconds 20))
+               )
       (suspend)
+      )
+    )
+  (when *target*
+    (smoke-step "load save slot 1")
+    (let ((h (ppointer->handle (auto-save-command 'restore 0 0 *default-pool* #f)))
+          (t0 (-> *display* real-clock frame-counter))
+          )
+      (while (and (handle->process h) (< (- (-> *display* real-clock frame-counter) t0) (seconds 60)))
+        (suspend)
+        )
+      )
+    (let ((t0 (-> *display* real-clock frame-counter)))
+      (until (and *target* (> (- (-> *display* real-clock frame-counter) t0) (seconds 8)))
+        (suspend)
+        )
       )
     )
   (case SMOKE_SCENARIO

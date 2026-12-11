@@ -22,10 +22,12 @@ python scripts/modding/smoke_test.py remove jak3
 ```
 
 Each scenario boots in debug, unless its row says retail, switches what it tests with the Mods
-menu's own functions, makes Jak invulnerable for the run and saves nothing. New Dawn's debug boot
-loads save slot 1; master-dev's no longer does (2026-10-10), so the Breath of Peace scenarios load
-it themselves and a standalone build compared with this one runs from the same story point. Jak 3's
-city traffic depends on it: on a new game the Industrial Section has no guard and no robot.
+menu's own functions, makes Jak invulnerable for the run and saves nothing. No boot loads a save
+(master-dev's since 2026-10-10, New Dawn's since 2026-12-11): every debug scenario loads save
+slot 1 itself, so a standalone build compared with this one runs from the same story point. Jak 3's
+city traffic depends on it: on a new game the Industrial Section has no guard and no robot. A
+retail boot plays the title and the opening scene first; the scenario loads the save once Jak
+comes out in the desert (run `nd-noboot-menu-9`, 2026-12-11).
 
 The modes' scenarios name only what the standalone mod had too, so the same scenario ran in the
 standalone mod (its own worktree and build) and in this one, to check that the merge changed
@@ -45,7 +47,7 @@ nothing. Each of their rows gives both results.
 | jets-fight | A red and a blue jetpack guard brought in front of Jak, the guards near him removed, aim at each other | 8 | debug | `SMOKE PASS the red jetpack guard aims at a blue one` and the blue one's | 2026-12-02 PASS: `frames aiming at each other: red 299 blue 299 of 300`; `docs/img/mod/war-jetpacks.jpg`, `war-jetpacks-fight.gif`. Before `hj2-war-hover-sees?`: red 0, blue 300 (the red one aimed at a guard on foot: a flying turret only aims below it); one try found no pair of jetpack guards out (now waited for, 60 s at most) |
 | menu | The mod's page of the Mods menu and its warps, mod on, war off, where save slot 1 is (pictures for the README and the artifact) | 6 | debug | `SMOKE PASS the mod's page is in the Mods menu` and 2 shots | 2026-12-11 PASS merged (run `nd-merged-menu-6`): the page also lists Breath of Peace (Jak 3's city) and Praxis invasion (Jak 3's city); `docs/img/mod/mods-menu.jpg`. 2026-12-02 PASS: `smoke-mods-menu.png` (Mod enabled, KG-Guard vs Freedom Fighters, Warp to Haven City (Jak 2), Time of day (Jak 2's levels)), `smoke-menu-warps.png` |
 | tour | Screenshots of Jak 2's world at noon, war off: the slums, the Hip Hog's street, the palace roof, Dead Town, the pumping station, Haven Forest, the mountain top, the stadium | 5 | debug | `SMOKE PASS the tour ended` and 8 shots | 2026-12-02 PASS: 8 `smoke-tour-*.png` |
-| merged | One Mods menu entry: Breath of Peace and the Praxis invasion are the page's 5th and 6th entries, with no entry of their own; Peace and the invasion exclude each other; each acts in its own city (Jak 3's) and not in Jak 2's, where the war is New Dawn's | 9 | retail | the eight `SMOKE PASS` lines | 2026-12-11 PASS (run `nd-merged-menu-9`): eight PASS lines, `docs/img/mod/menu-peace.jpg` |
+| merged | One Mods menu entry: Breath of Peace and the Praxis invasion are the page's 5th and 6th entries, with no entry of their own; Peace and the invasion exclude each other; each acts in its own city (Jak 3's) and not in Jak 2's, where the war is New Dawn's | 9 | retail | the eight `SMOKE PASS` lines | 2026-12-11 PASS (run `nd-merged-menu-9`): eight PASS lines, `docs/img/mod/menu-peace.jpg`. 2026-12-11 PASS again with no save loaded at boot (run `nd-noboot-menu-9`): the eight lines |
 
 ## Breath of Peace
 
@@ -73,14 +75,16 @@ are from 2026-12-02 unless dated.
 | pki-clips | Every Krimzon Guard of the invasion plays the blue guard's clips (`crimson-guard-ag`) from its first frame, sampled 4 times a second for 60 s | 1 | debug | `SMOKE PASS every Krimzon Guard plays crimson-guard-ag clips` | PASS: `audit kg 570 ok 570 \| ff 451 ok 451`; `smoke-clips.png`, the artifact's GIF | PASS: `audit kg 364 ok 364 \| ff 427 ok 427` |
 | pki-death | A Krimzon Guard and a blue guard killed side by side play the same death clip; the blue guard keeps Jak 3's dissolve, the Krimzon Guard gets it rebuilt by hand | 2 | debug | `SMOKE PASS the Krimzon Guard dissolves by hand (timer cleared, a dissolve process)` and `SMOKE PASS the blue guard keeps Jak 3's own dissolve` | PASS: `clips crimson-guard-die crimson-guard-die`, `death timers 0 16 dissolve processes 1 0`; `docs/img/mod/invasion-death.gif` | PASS: the same lines |
 | pki-jets | Red and blue jetpack guards out (two of each at most), no unit aims at its own side, and a red and a blue one at the same height aim at each other | 3 | debug | `SMOKE PASS the red jetpack guard aims at the blue one` and the blue one's | PARTIAL: the census passed twice (2 red and 2 blue at most, no unit aiming at its own side); the 5-second fight in front of Jak failed twice (`frames aiming at each other: red 0 blue 0 of 300`: each kept a guard on foot as its target) and was stopped. `docs/img/mod/invasion-jetpacks.jpg` | not run |
-| pki-off | Non-regression, invasion off: no Krimzon Guard and no jetpack guard, a blue guard keeps Jak 3's own dissolve. The invasion is switched off outside the city, which then loads | 4 | debug | `SMOKE PASS no Krimzon Guard with the invasion off` and `SMOKE PASS the blue guard keeps Jak 3's dissolve` | 2026-12-11 PASS: `audit kg 0 ok 0 \| ff 243 ok 243`, `blue death timers 16`, `dissolve processes 0` | PASS: `audit kg 0 ok 0 \| ff 180 ok 180`, `blue death timers 16`, `dissolve processes 0` |
+| pki-off | Non-regression, invasion off: no Krimzon Guard and no jetpack guard, a blue guard keeps Jak 3's own dissolve. The invasion, off at boot, is switched off again in the city: nothing is rebuilt | 4 | debug | `SMOKE PASS no Krimzon Guard with the invasion off` and `SMOKE PASS the blue guard keeps Jak 3's dissolve` | 2026-12-11 PASS: `audit kg 0 ok 0 \| ff 243 ok 243`, `blue death timers 16`, `dissolve processes 0` | PASS (run `nd-pki-off-fix`): `audit kg 0 ok 0 \| ff 250 ok 250`, `blue death timers 16`, `dissolve processes 0` |
+| pki-inside | The invasion switched off inside Jak 3's city, where it was on: no Krimzon Guard is left, the city's own guards and citizens come back | 6 | debug | `SMOKE PASS no Krimzon Guard after the switch`, `... Freedom League guards out ...`, `... citizens out ...` | not run | PASS (run `nd-pki-inside-fix`): `audit kg 140` before, `audit kg 0 ok 0 \| ff 286 ok 286` after; civilian-male 2 out, want 10 |
 | pki-menu | The invasion's submenu and its zones (pictures for the docs) | 5 | retail | `SMOKE PASS the mod's page is in the Mods menu` | PASS: its own page | PASS: `docs/img/mod/menu-zones.jpg` |
 
-> [!WARNING]
-> Switched off inside Jak 3's city, the invasion leaves the city empty: every traffic type is
-> wanted, none comes out (`audit kg 0 ok 0 | ff 0 ok 0`, `SMOKE FAIL a blue guard out`). The
-> standalone mod does the same (run `pki-off-standalone-cityfirst`, 2026-12-11): the city's rebuild
-> (`pki-changed!`) brings no traffic back. Switched on inside the city, the invasion comes out at
-> once. Scenario 4 therefore switches it off outside the city.
+> [!NOTE]
+> Switching the invasion to the value it already had rebuilt Jak 3's city for nothing (`pki-changed!`,
+> which runs ctywide's activation again). A rebuild followed in the same frame by a warp inside the
+> city left it empty: the traffic's unit types lost their level, so no pool was made (run
+> `nd-pki-same-7`, 2026-12-11: `active 0 inactive 0 want 7 flags #x7`, guards and citizens alike).
+> Only a scenario did that (the invasion off at boot, switched off, then the warp); the standalone
+> mod still does. The switch now does nothing when the value does not change.
 
 Add a row for each new feature; update the last result after each run, a failure included.

@@ -105,7 +105,8 @@ guard's (the mod Haven City: New Dawn's comparison); a blue guard keeps Jak 3's 
 
 These are the 21 regular territories of Jak 3's city; the `special*` ones are missions'. Changing the
 switch or a zone rebuilds the city's traffic (`ctywide-activate`, as a death does), except during a
-mission.
+mission. Setting the switch to the value it already has rebuilds nothing: a rebuild followed in the
+same frame by a warp inside the city leaves it empty (the test notebook's note).
 
 ## 5. Hooks in Jak 3's code
 

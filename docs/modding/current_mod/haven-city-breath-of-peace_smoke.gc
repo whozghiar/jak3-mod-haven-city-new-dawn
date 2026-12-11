@@ -349,8 +349,8 @@ district's guard levels may not have loaded by the census, 2026-12-11)."
       (suspend)
       )
     )
-  ;; Save slot 1, loaded here in every build: master-dev's debug boot no longer loads it (2026-10-10)
-  ;; while New Dawn's still does, and the city's traffic depends on the story's progress (an empty
+  ;; Save slot 1, loaded here: no boot loads it (master-dev's since 2026-10-10, New Dawn's since
+  ;; 2026-12-11), and the city's traffic depends on the story's progress (an empty
   ;; industrial section on a fresh game). Waits for the load's process to end, then for Jak.
   (smoke-step "load save slot 1")
   (let ((h (ppointer->handle (auto-save-command 'restore 0 0 *default-pool* #f)))

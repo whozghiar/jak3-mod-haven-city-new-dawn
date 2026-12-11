@@ -8,7 +8,7 @@
 ;;   task compile-check
 ;;   python scripts/modding/smoke_test.py run jak3 <test name> --timeout 300   (with the user's go-ahead)
 ;;   python scripts/modding/smoke_test.py remove jak3
-;; Every scenario boots in debug (save slot 1), switches the invasion on or off through the Mods
+;; Every debug scenario boots, loads save slot 1, switches the invasion on or off through the Mods
 ;; menu's own function (every zone on, as at boot), warps to the port of Jak 3's city and saves
 ;; nothing. "SMOKE PASS ..." and "SMOKE FAIL ..." are the results, "SMOKE step ..." marks each
 ;; action, "SMOKE DONE" ends the run. Frames of a motion are saved as smoke-rec-<clip>-<n>.png
@@ -625,6 +625,42 @@ own setting back. Nothing is saved."
   (none)
   )
 
+(defun smoke-ti ((kind int) (field int))
+  "One byte at field of the traffic's info on unit type kind (traffic-type), 0 without a traffic. The
+city's types are in its own DGO (CWI), unknown to GAME: read at their offsets (all-types.gc):
+traffic-engine, a basic (reference 4 bytes past its tag), object-type-info-array at 4224, 32 bytes
+each; in one flags 0, active-count 1, inactive-count 2, want-count 8."
+  (let ((te (-> '*traffic-engine* value)))
+    (if te
+        (the int (-> (the-as (pointer uint8) (&+ (the-as pointer te) (+ (- 4224 4) (* 32 kind) field)))))
+        0
+        )
+    )
+  )
+
+(defun smoke-traffic-print ((tag string))
+  "Print the city's traffic state: the traffic manager, the engine's allow-spawning? (offset 12928),
+the setting traffic-spawn, and per type (guard-a, civilian-male, civilian-car-a) the live, sleeping
+and wanted counts and the flags."
+  (let ((te (-> '*traffic-engine* value)))
+    (format 0 "SMOKE traffic ~A: manager ~A engine ~A spawn-setting ~A~%"
+            tag (if (-> '*traffic-manager* value) "yes" "no")
+            (if te (if (-> (the-as (pointer symbol) (&+ (the-as pointer te) (- 12928 4)))) "allow" "blocked") "none")
+            (if (-> *setting-control* user-current traffic-spawn) "on" "off")
+            )
+    (when te
+      (dotimes (k 3)
+        (let ((type (case k ((0) (traffic-type guard-a)) ((1) (traffic-type civilian-male)) (else (traffic-type civilian-car-a)))))
+          (format 0 "SMOKE traffic ~A type ~D: active ~D inactive ~D want ~D flags #x~X~%"
+                  tag type (smoke-ti (the int type) 1) (smoke-ti (the int type) 2) (smoke-ti (the int type) 8) (smoke-ti (the int type) 0)
+                  )
+          )
+        )
+      )
+    )
+  (none)
+  )
+
 (defbehavior smoke-go process ((on? symbol) (continue string) (settle float))
   "Switch the invasion on or off (the Mods menu's own function; every zone on, as at boot), warp Jak to
 a continue point of Jak 3's city and wait settle seconds for its traffic."
@@ -696,10 +732,31 @@ the mod's page isn't in the menu."
   (process-mask-clear! (-> self mask) pause menu progress)
   (set! (-> self clock) (-> *display* real-clock))
   (format 0 "SMOKE start scenario ~D~%" SMOKE_SCENARIO)
-  ;; a debug boot loads save slot 1: wait for Jak, then for the level around him
+  ;; The boot loads no save (New Dawn's play-boot as master-dev's since 2026-10-10): a debug boot
+  ;; starts in the desert with Jak, a retail boot plays the title and the opening scene, where Jak
+  ;; comes out in the desert too (wasintro). Once he is out, load save slot 1 (the city's traffic
+  ;; depends on the story's progress), wait for the load's process to end, then for Jak and the level
+  ;; around him. Without Jak after 20 s the scenario goes on without a save.
   (let ((t0 (-> *display* real-clock frame-counter)))
-    (until (and *target* (> (- (-> *display* real-clock frame-counter) t0) (seconds 8)))
+    (until (or (and *target* (> (- (-> *display* real-clock frame-counter) t0) (seconds 8)))
+               (> (- (-> *display* real-clock frame-counter) t0) (seconds 20))
+               )
       (suspend)
+      )
+    )
+  (when *target*
+    (smoke-step "load save slot 1")
+    (let ((h (ppointer->handle (auto-save-command 'restore 0 0 *default-pool* #f)))
+          (t0 (-> *display* real-clock frame-counter))
+          )
+      (while (and (handle->process h) (< (- (-> *display* real-clock frame-counter) t0) (seconds 60)))
+        (suspend)
+        )
+      )
+    (let ((t0 (-> *display* real-clock frame-counter)))
+      (until (and *target* (> (- (-> *display* real-clock frame-counter) t0) (seconds 8)))
+        (suspend)
+        )
       )
     )
   (case SMOKE_SCENARIO
@@ -843,20 +900,8 @@ the mod's page isn't in the menu."
      )
     ((4)
      ;; off: non-regression, invasion off: no Krimzon Guard and no jetpack guard in the city, and a
-     ;; blue guard killed keeps Jak 3's own dissolve (death timer set, no pki-death-fx). The switch is
-     ;; made outside Jak 3's city, as in the standalone mod's runs: switched off inside it, the city's
-     ;; rebuild (pki-changed!) leaves its traffic empty, in the standalone mod too (2026-12-11)
-     (when (let ((c (level-get *level* 'ctywide))) (and c (= (-> c status) 'active)))
-       (smoke-step "leave the city")
-       (start 'play (get-continue-by-name *game-info* "wascity-start"))
-       (smoke-wait 3.0)
-       (let ((t0 (-> *display* real-clock frame-counter)))
-         (while (and (level-get *level* 'ctywide) (< (- (-> *display* real-clock frame-counter) t0) (seconds 60)))
-           (smoke-frame)
-           )
-         )
-       (smoke-check "the city is unloaded before the switch" (not (level-get *level* 'ctywide)))
-       )
+     ;; blue guard killed keeps Jak 3's own dissolve (death timer set, no pki-death-fx). The invasion,
+     ;; off at boot, is switched off again: nothing happens (no rebuild of the city)
      (smoke-go #f "ctyport-start" 25.0)
      (smoke-audit-reset)
      (smoke-audit-run 15.0)
@@ -882,6 +927,30 @@ the mod's page isn't in the menu."
          (smoke-rec-stop)
          )
        )
+     )
+    ((6)
+     ;; inside: the invasion switched off inside Jak 3's city, where it was on: no Krimzon Guard is
+     ;; left and the city's own traffic comes back (Freedom League guards, citizens)
+     (smoke-go #t "ctyport-start" 25.0)
+     (smoke-audit-reset)
+     (smoke-audit-run 10.0)
+     (smoke-audit-print)
+     (smoke-check "Krimzon Guards out before the switch" (> (-> *smoke-audit* kg) 0))
+     (smoke-traffic-print "before")
+     (smoke-step "invasion off inside the city")
+     (mod-praxis-kg-invasion-set #f)
+     (smoke-wait 20.0)
+     (smoke-audit-reset)
+     (smoke-audit-run 15.0)
+     (smoke-audit-print)
+     (smoke-traffic-print "after")
+     (smoke-check "no Krimzon Guard after the switch" (zero? (-> *smoke-audit* kg)))
+     (smoke-check "Freedom League guards out after the switch" (> (-> *smoke-audit* ff) 0))
+     (smoke-check "citizens out after the switch"
+                  (> (smoke-ti (the int (traffic-type civilian-male)) 1) 0)
+                  )
+     (smoke-shot "inside-off")
+     (smoke-wait 1.0)
      )
     ((5)
      ;; menu: the mod's page of the Mods menu and its zones, invasion off, where save slot 1 is
