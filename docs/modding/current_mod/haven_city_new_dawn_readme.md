@@ -21,12 +21,14 @@ to the mod updates it in the same work. The in-game tests are in
 7. [What the repository holds, and what it doesn't](#7-what-the-repository-holds-and-what-it-doesnt)
 8. [Building and testing](#8-building-and-testing)
 9. [Known issues](#9-known-issues)
+10. [The modes of Jak 3's city](#10-the-modes-of-jak-3s-city)
 
 ## 1. The mod in one page
 
 The mod puts Jak 2's Haven City and the places around it inside Jak 3, as they are at the end of
 Jak 2, and adds a war mode: in Jak 2's world, Jak 2's Krimzon Guards fight Jak 3's Freedom
-League. Three kinds of work make it:
+League. Two more modes act in Jak 3's own city, each once a mod of its own: Breath of Peace and the
+Praxis invasion ([10](#10-the-modes-of-jak-3s-city)). Three kinds of work make it:
 
 | Kind | Where | Made by |
 |---|---|---|
@@ -729,3 +731,67 @@ start fails. Saves and settings stay from one boot to the next
   (`hj2-war-pos-ok?`), as Jak 3's own squad code does; none was seen in those runs.
 - **The repository's history** still holds `.glb` files, and the repository is public: [7](#7-what-the-repository-holds-and-what-it-doesnt).
 - More open points: [reference, 18](haven_city_new_dawn_reference.md#18-not-done-yet).
+
+## 10. The modes of Jak 3's city
+
+Two modes of the mod act in Jak 3's own city, not in Jak 2's: **Breath of Peace** (peace, Jak 2's
+alert, Freedom League Hellcats, busier streets) and the **Praxis invasion** (Jak 2's Krimzon Guard
+fights the Freedom League in Jak 3's streets). Each was a mod of its own until the three became one;
+each keeps its own developer notes:
+[`haven-city-breath-of-peace_readme.md`](haven-city-breath-of-peace_readme.md) and
+[`praxis_kg_invasion_readme.md`](praxis_kg_invasion_readme.md). This section is how the three modes
+live together.
+
+**One Mods menu entry.** Haven City: New Dawn's page (`jak2-haven-city-menu.gc`) holds 4 entries
+and room for 2 more. The file of each mode of Jak 3's city, loaded later in GAME, puts its submenu
+there with `mod-jak2-haven-city-menu-add` instead of registering an entry of its own: "Breath of
+Peace (Jak 3's city)" 5th, "Praxis invasion (Jak 3's city)" 6th. Every switch is off at each boot.
+
+**Peace and the invasion exclude each other.** Peace keeps the Krimzon Guard out of the city and
+the invasion brings it in: switching one on in the menu switches the other off. The war, the
+Hellcats, the alert and the busier streets combine with anything.
+
+**Each mode keeps to its own city.** Every hook asks its mode first:
+
+| Mode | Acts while | Asks |
+|---|---|---|
+| War | switched on and a level of Jak 2's world active | `hj2-war-on?` (`jak2-haven-city-war.gc`) |
+| Praxis invasion | switched on, Jak 3's city (`ctywide`) active, no Jak 3 mission | `pki-on?` (`praxis-kg-invasion.gc`) |
+| Breath of Peace | a switch on and Jak 3's city's code linked | `mod-haven-city-breath-of-peace-city?` (`haven-city-breath-of-peace-menu.gc`) |
+
+**Hooks on the same line.** The war and the invasion hook the same lines of Jak 3's guard,
+jetpack and traffic code. Each mode's function gives back Jak 3's own answer outside its mode and
+knows its own models by their art group's name (`hj2-kg-*`, `pki-kg-*`), so on a shared line the two
+calls are composed:
+
+| Kind of hook | Composed as | Example |
+|---|---|---|
+| A value | The invasion's call around the war's | `pki-attacker-type` of `hj2-war-attacker-type` of Jak 3's type |
+| A test | Both must pass | `hj2-war-melee-ok?` and `pki-melee-ok?` |
+| An action | Both called | `hj2-war-death-start`, then `pki-death-start` |
+| A model's name | The war's, else the invasion's when the war gives Jak 3's own | `hj2-war-guard-skel-name`, then `pki-guard-skel-name` |
+| A pace (1.0 for any other unit) | Their product | `hj2-war-shuffle-rate` times `pki-shuffle-rate` |
+
+`git grep "og:praxis-kg-invasion"` lists the invasion's lines; `git grep "MOD haven-city-breath-of-peace"`
+Breath of Peace's.
+
+**Jak 3's city code in Jak 2's city.** Jak 2's city level (`havenj2`) links Jak 3's city objects
+(CWI's list, [reference](haven_city_new_dawn_reference.md)) but the ones in the port manifest's
+`traffic.skip` list. The two modes' CWI files are on it (`haven-city-breath-of-peace`, `pki-city`):
+they are for Jak 3's city alone. Jak 3's own files still call into Breath of Peace's code, so those
+calls ask `mod-haven-city-breath-of-peace-city?` first.
+
+**One type name, one layout.** Jak 3 declares `h-hellcat` without defining it; the mod's Jak 2 city
+(`havenj2-traffic.gc`) and Breath of Peace each defined it, with different fields. The war's keeps the
+name; Breath of Peace's class is `mod-haven-city-breath-of-peace-hellcat`, spawned by its own copy of
+`vehicle-spawn` with `h-hellcat`'s vehicle type.
+
+**Models in the guards' level.** `CTYPESA`, the borrow level of Jak 3's guards, carries the war's
+models, the invasion's and Breath of Peace's Hellcat, largest first (`ctypesa.gd`): about 2.7 MB of
+its 4.2 MB slot (`DEBUG_LEVEL_HEAP_MULT` 10). The jetpack guards of both modes are in `CTYPESC`.
+
+**Tests.** Each mode keeps its scenarios ([`haven_city_new_dawn_smoke.gc`](haven_city_new_dawn_smoke.gc),
+[`haven-city-breath-of-peace_smoke.gc`](haven-city-breath-of-peace_smoke.gc),
+[`praxis-kg-invasion_smoke.gc`](praxis-kg-invasion_smoke.gc)); the [test notebook](haven_city_new_dawn_tests.md)
+gives each mode's results next to the standalone mod's, and a scenario of the merged menu and the
+modes' places (`merged`).

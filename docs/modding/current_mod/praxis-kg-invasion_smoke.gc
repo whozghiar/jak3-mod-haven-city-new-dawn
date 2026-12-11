@@ -2,7 +2,7 @@
 (in-package goal)
 
 ;; SMOKE TEST SCENARIOS of Praxis KG Invasion (Jak 3), one numbered scenario per test of the mod's
-;; test notebook (docs/modding/current_mod/praxis-kg-invasion_tests.md). Never list it in game.gd
+;; test notebook (docs/modding/current_mod/haven_city_new_dawn_tests.md). Never list it in game.gd
 ;; yourself:
 ;;   python scripts/modding/smoke_test.py install jak3 docs/modding/current_mod/praxis-kg-invasion_smoke.gc --scenario <n>
 ;;   task compile-check
@@ -657,13 +657,17 @@ the mod's page isn't in the menu."
         (idx -1)
         )
     (dotimes (i (-> *mods-menu-items* length))
-      (if (string= (-> *mods-menu-items* i label) "Praxis KG Invasion")
+      (if (string= (-> *mods-menu-items* i label) "Haven City: New Dawn")
           (set! idx i)
           )
       )
     (smoke-check "the mod's page is in the Mods menu" (and menu (>= idx 0)))
     (when (and menu (>= idx 0))
       (set! (-> menu menu-states 0 entry-index) idx)
+      (confirm! menu)
+      (smoke-wait 1.0)
+      ;; the invasion's page: the 6th entry of Haven City: New Dawn's, which this mode is part of now
+      (move-down! menu 5)
       (confirm! menu)
       (smoke-wait 1.0)
       (smoke-shot "mods-menu")
@@ -839,7 +843,20 @@ the mod's page isn't in the menu."
      )
     ((4)
      ;; off: non-regression, invasion off: no Krimzon Guard and no jetpack guard in the city, and a
-     ;; blue guard killed keeps Jak 3's own dissolve (death timer set, no pki-death-fx)
+     ;; blue guard killed keeps Jak 3's own dissolve (death timer set, no pki-death-fx). The switch is
+     ;; made outside Jak 3's city, as in the standalone mod's runs: switched off inside it, the city's
+     ;; rebuild (pki-changed!) leaves its traffic empty, in the standalone mod too (2026-12-11)
+     (when (let ((c (level-get *level* 'ctywide))) (and c (= (-> c status) 'active)))
+       (smoke-step "leave the city")
+       (start 'play (get-continue-by-name *game-info* "wascity-start"))
+       (smoke-wait 3.0)
+       (let ((t0 (-> *display* real-clock frame-counter)))
+         (while (and (level-get *level* 'ctywide) (< (- (-> *display* real-clock frame-counter) t0) (seconds 60)))
+           (smoke-frame)
+           )
+         )
+       (smoke-check "the city is unloaded before the switch" (not (level-get *level* 'ctywide)))
+       )
      (smoke-go #f "ctyport-start" 25.0)
      (smoke-audit-reset)
      (smoke-audit-run 15.0)

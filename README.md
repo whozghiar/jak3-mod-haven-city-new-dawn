@@ -15,7 +15,9 @@ Jak 2's Haven City and the places around it, playable inside Jak 3, as they are 
 Jak 2: the city district by district, its interiors, the palace, Dead Town, the pumping station,
 the mountain, Haven Forest, the fortress and its prison, the stadium and the dig site. Everything
 is rebuilt from your own copy of Jak 2. A war mode sets Jak 2's Krimzon Guards against Jak 3's
-Freedom League.
+Freedom League. Two more modes change Jak 3's own city: **Breath of Peace** brings peace, Jak 2's
+alert, the Freedom League's Hellcats and busier streets, and the **Praxis invasion** brings Jak 2's
+Krimzon Guard into Jak 3's streets. Both were mods of their own before joining this one.
 
 - **Target Game:** Jak 3
 - **Repository:** [`whozghiar/jak3-mod-haven-city-new-dawn`](https://github.com/whozghiar/jak3-mod-haven-city-new-dawn)
@@ -43,6 +45,25 @@ Freedom League.
 ![Krimzon Guards and Freedom League guards fighting in Jak 2's slums](docs/img/mod/war-fight.gif)
 
 ![A red and a blue jetpack guard fighting over the slums](docs/img/mod/war-jetpacks-fight.gif)
+- **Breath of Peace (Jak 3's city):** four switches, alone or together.
+  - **Peace in Haven City:** Freedom League guards in every district, citizens in every district
+    but the Metal Head zone, no Krimzon Guard robot and no Metal Head. Missions that need enemies
+    still get them.
+  - **Jak 2 alert system:** hurt a citizen or attack a guard and the city goes on alert: five
+    levels, guards hunting you, battle music, a red-pulsing minimap. Lie low about 30 seconds and it
+    ends.
+  - **Freedom League Hellcats:** three gunships flown by Freedom League guards (five from alert
+    level 3). Steal one with Triangle like a city car, fire its front gun with R1.
+  - **Busier streets:** 16 male and 16 female citizens and 10 fat ones at once (stock: 10, 10, 3),
+    and 1.7 times the guards.
+- **Praxis invasion (Jak 3's city):** red and yellow Krimzon Guards and red jetpack guards fight the
+  Freedom League's blue guards and blue jetpack guards in the districts you pick. Both sides move and
+  die alike, the citizens flee, and the fights play Jak 2's music of the fight against Baron Praxis.
+  A Jak 3 mission keeps the city as it wants it; the invasion comes back when it ends.
+
+![Krimzon Guards and Freedom League guards fighting in the port](docs/img/mod/invasion-port.jpg)
+
+![A Krimzon Guard and a blue guard killed side by side dissolve alike](docs/img/mod/invasion-death.gif)
 - **Jak 2's sound:** its music, ambiences and voices.
 - **Mini-games:** Whack-a-Metal-Head, Onin's bubble game, Vin's game.
 - **Time of day** of Jak 2's levels set from the menu; the weather is the Mods menu's Misc options > Weather, with the mod off too.
@@ -54,6 +75,7 @@ Freedom League.
 |---|---|
 | Open the mod's menu | L3 + SELECT, then Mods ▸ Haven City: New Dawn |
 | Take an air train or a time gate, play a mini-game | Triangle when the prompt shows; R3 quits a game |
+| Steal a Freedom League Hellcat (Breath of Peace), fire its front gun | Triangle next to it; R1 while flying it |
 
 | Menu entry | Does |
 |---|---|
@@ -61,10 +83,16 @@ Freedom League.
 | KG-Guard vs Freedom Fighters | Switches the war mode on or off (off at each boot) |
 | Warp to Haven City (Jak 2) | Warp to Jak 2 (the underground hideout), Warp to a district, Warp outside the city (or back to Jak 3's Freedom HQ) |
 | Time of day (Jak 2's levels) | The hour in Jak 2's levels; usable with the mod off. The weather of the whole game is in the Mods menu's Misc options > Weather |
+| Breath of Peace (Jak 3's city) | Peace in Haven City, Jak 2 alert system, Freedom League Hellcats, Busier streets: each on or off (off at each boot) |
+| Praxis invasion (Jak 3's city) | Invasion on; Conflict zones: the whole city (default) or the districts you tick |
 
-The war and the warps are greyed out while the mod is off.
+The war and the warps are greyed out while the mod is off; the two modes of Jak 3's city work with
+it off too. Peace and the Praxis invasion exclude each other: switching one on switches the other
+off.
 
 ![The mod's page of the Mods menu](docs/img/mod/mods-menu.jpg)
+
+![Breath of Peace's four switches](docs/img/mod/menu-peace.jpg)
 
 ## Download & Play via OpenGOAL Launcher (Players)
 
@@ -100,7 +128,9 @@ optional: the mod's models and their colors are made without it.
    task build-release-decomp
    task level-port -- custom_assets/jak3/ports/jak2-haven-city/port.jsonc
    ```
-   The blue jetpack guard is made from both discs by `task modding-models`.
+   The blue jetpack guard, the Praxis invasion's models and its fight music are made from both
+   discs by `task modding-models`; `task extract` then bakes them, and Breath of Peace's Hellcat,
+   into the guards' levels.
 3. Build and run: `task repl`, then `(mi)`, then `task boot-game`. In the game, open the Mods menu
    and warp to Haven City.
 
@@ -113,6 +143,7 @@ optional: the mod's models and their colors are made without it.
 ## Technical Documentation
 - [`docs/modding/current_mod/haven_city_new_dawn_readme.md`](docs/modding/current_mod/haven_city_new_dawn_readme.md): the developer guide (GOAL basics, hooks, the war mode, color variants).
 - [`docs/modding/current_mod/haven_city_new_dawn_reference.md`](docs/modding/current_mod/haven_city_new_dawn_reference.md): how each feature works, for a beginner.
+- [`docs/modding/current_mod/haven-city-breath-of-peace_readme.md`](docs/modding/current_mod/haven-city-breath-of-peace_readme.md) and [`praxis_kg_invasion_readme.md`](docs/modding/current_mod/praxis_kg_invasion_readme.md): the two modes of Jak 3's city.
 
 ---
 *(AI-assisted)*

@@ -67,10 +67,14 @@
 this mod's gameplay code is in CWI, ctywide's DGO, alone. Haven City: New Dawn's Jak 2 city links the
 city's vanilla files (ff-squad-control, guard) into its own DGO without this mod's code, so their
 hooks call into it only while this returns #t. No side effect."
+  ;; #t or #f, a symbol: the type the hooks' define-extern declare
   (let ((lv (level-get *level* 'ctywide)))
-    (and lv
-         (or (= (-> lv status) 'login) (= (-> lv status) 'loaded) (= (-> lv status) 'alive) (= (-> lv status) 'active))
-         )
+    (if (and lv
+             (or (= (-> lv status) 'login) (= (-> lv status) 'loaded) (= (-> lv status) 'alive) (= (-> lv status) 'active))
+             )
+        #t
+        #f
+        )
     )
   )
 

@@ -1,0 +1,473 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+;; SMOKE TEST SCENARIOS of Breath of Peace, the mode of Haven City: New Dawn for Jak 3's own city
+;; (once its own mod, Haven City: Breath of Peace), one numbered scenario per test of the mod's test
+;; notebook (docs/modding/current_mod/haven_city_new_dawn_tests.md). Never list it in game.gd
+;; yourself:
+;;   python scripts/modding/smoke_test.py install jak3 docs/modding/current_mod/haven-city-breath-of-peace_smoke.gc --scenario <n>
+;;   task compile-check
+;;   python scripts/modding/smoke_test.py run jak3 <test name> --timeout 300   (with the user's go-ahead)
+;;   python scripts/modding/smoke_test.py remove jak3
+;; The file only names what the standalone mod had too, so the same scenario runs in both and their
+;; results can be compared. Every scenario boots in debug (save slot 1), sets the mode's four
+;; switches as the Mods menu does (a flag each, read every frame by the city code), warps to the port
+;; or the industrial section of Jak 3's city and saves nothing. "SMOKE PASS ..." and "SMOKE FAIL ..." are the results,
+;; "SMOKE step ..." marks each action, "SMOKE DONE" ends the run.
+
+(defconstant SMOKE_SCENARIO 1) ;; set by `smoke_test.py install --scenario`
+
+;; ----------------------------------------------------------------------------
+;; Clock, results, screenshots
+;; ----------------------------------------------------------------------------
+
+(defun smoke-check ((what string) (ok object))
+  "Print one result: SMOKE PASS <what> when ok is anything but #f, else SMOKE FAIL <what>."
+  (format 0 "SMOKE ~S ~S~%" (if ok "PASS" "FAIL") what)
+  (none)
+  )
+
+(defun smoke-step ((what string))
+  "Mark the action about to run: after a crash, the last step printed names it."
+  (format 0 "SMOKE step ~S~%" what)
+  (none)
+  )
+
+;; Screenshot settings of our own, laid out as the kernel's (capture-pc.gc's are debug-only).
+(deftype smoke-shot-settings (structure)
+  ((width   int32)
+   (height  int32)
+   (msaa    int32)
+   (name    uint8  244)
+   )
+  )
+
+(define *smoke-shot* (new 'static 'smoke-shot-settings :width 1280 :height 720 :msaa 4))
+
+(defun smoke-shot ((tag string))
+  "Save <config>/OpenGOAL/jak3/screenshots/smoke-<tag>.png (written about 0.5 s later). The runner
+copies it to out/smoke/<test>/."
+  (format (clear *temp-string*) "smoke-~S" tag)
+  (copyn-charp<-string (-> *smoke-shot* name) *temp-string* 244)
+  (pc-register-screen-shot-settings (the-as screen-shot-settings *smoke-shot*))
+  (pc-screen-shot)
+  (format 0 "SMOKE shot smoke-~S~%" tag)
+  (none)
+  )
+
+(defbehavior smoke-wait process ((secs float))
+  "Wait secs seconds of real time, frame by frame."
+  (let ((t0 (-> *display* real-clock frame-counter)))
+    (while (< (- (-> *display* real-clock frame-counter) t0) (the int (* secs 300.0)))
+      (suspend)
+      )
+    )
+  (none)
+  )
+
+;; ----------------------------------------------------------------------------
+;; The city's units
+;; ----------------------------------------------------------------------------
+
+;; The city's types (traffic-engine, ff-squad-control, citizen) are in its own DGO (CWI), unknown to
+;; GAME, where this file compiles: the few fields the scenarios read are read at their offsets, from
+;; decompiler/config/jak3/all-types.gc. traffic-engine: object-type-info-array at 4224, one
+;; traffic-object-type-info every 32 bytes; in it active-count at 1, want-count at 8, target-count at
+;; 20. ff-squad-control: alert-state at 16, its level at 1. citizen: citizen-method-210 is method 210.
+;; Both are basics: a basic's reference points past its type tag (BASIC_OFFSET, 4 bytes,
+;; common/goal_constants.h), so a field is at the reference + its offset - 4.
+(defconstant SMOKE_TI_ACTIVE 1)
+(defconstant SMOKE_TI_WANT 8)
+(defconstant SMOKE_TI_TARGET 20)
+
+(defun smoke-traffic ((kind int) (field int))
+  "One int8 field (SMOKE_TI_*) of the traffic's info on unit type kind (traffic-type), 0 without a
+traffic."
+  (if *traffic-engine*
+      (the int (-> (the-as (pointer int8) (&+ (the-as pointer *traffic-engine*) (+ (- 4224 4) (* 32 kind) field)))))
+      0
+      )
+  )
+
+(defun smoke-alert-level ()
+  "The city's alert level (ff-squad-control's alert-state level), 0 without the city."
+  ;; through the symbol: *ff-squad-control* is declared in the city's DGO only
+  (let ((sq (-> '*ff-squad-control* value)))
+    (if sq
+        (the int (-> (the-as (pointer uint8) (&+ (the-as pointer sq) (- 17 4)))))
+        0
+        )
+    )
+  )
+
+(defun smoke-offence ((guard process) (by process))
+  "Raise the city's alert as an offence by by against guard does (citizen-method-210, offence kind 1,
+the call the mode's hook in guard.gc makes)."
+  ((the-as (function process int process none) (-> guard type method-table 210)) guard 1 by)
+  (none)
+  )
+
+(defun smoke-out? ((p process))
+  "#t for a unit out on the street: drawn, not in its pool's inactive state, alive."
+  (let ((pd (the-as process-drawable p)))
+    (and (nonzero? (-> pd draw))
+         (-> pd draw)
+         (not (logtest? (-> pd draw status) (draw-control-status no-draw)))
+         (not (and (-> p state) (= (-> p state name) 'inactive)))
+         (< 0.0 (-> (the-as enemy p) hit-points))
+         )
+    )
+  )
+
+;; one census: the units out at one moment, and the most of each kind seen over the samples
+(deftype smoke-census (structure)
+  ((guards      int32)
+   (citizens    int32)
+   (robots      int32)
+   (metalheads  int32)
+   (hunting     int32)
+   (hellcat-units   int32)
+   (max-guards      int32)
+   (max-citizens    int32)
+   (max-robots      int32)
+   (max-metalheads  int32)
+   (max-hunting     int32)
+   (max-hellcats    int32)
+   (max-hellcat-units  int32)
+   )
+  )
+
+(define *smoke-census* (new 'static 'smoke-census))
+
+;; the guard out nearest to Jak (smoke-census-one keeps it)
+(define *smoke-near* (the-as process #f))
+(define *smoke-near-dist* 0.0)
+
+(defun smoke-census-one ((p process-tree))
+  "iterate-process-tree callback: count one unit out on the street by kind (a guard of the Freedom
+League, a citizen, a Krimzon Guard robot, a Metal Head) and the guards whose target is Jak; keep the
+nearest guard."
+  (when (type? p process-focusable)
+    (let ((pp (the-as process p))
+          (c *smoke-census*)
+          )
+      (cond
+        ;; a Hellcat: the class is h-hellcat in the standalone mod, renamed in Haven City: New Dawn
+        ((or (= (-> pp type symbol) 'h-hellcat) (= (-> pp type symbol) 'mod-haven-city-breath-of-peace-hellcat))
+         (if (not (and (-> pp state) (= (-> pp state name) 'inactive)))
+             (+! (-> c hellcat-units) 1)
+             )
+         )
+        ;; the city's types live in its own DGO (CWI), not in GAME: told apart by their names
+        ((and (= (-> pp type symbol) 'crimson-guard) (smoke-out? pp))
+         (+! (-> c guards) 1)
+         (if (= (handle->process (-> (the-as enemy pp) focus handle)) *target*)
+             (+! (-> c hunting) 1)
+             )
+         (let ((d (vector-vector-distance (-> (the-as process-drawable pp) root trans) (target-pos 0))))
+           (when (or (not *smoke-near*) (< d *smoke-near-dist*))
+             (set! *smoke-near* pp)
+             (set! *smoke-near-dist* d)
+             )
+           )
+         )
+        ((and (or (= (-> pp type symbol) 'citizen-norm) (= (-> pp type symbol) 'citizen-fat) (= (-> pp type symbol) 'citizen-chick))
+              (smoke-out? pp)
+              )
+         (+! (-> c citizens) 1)
+         )
+        ((and (logtest? (process-mask kg-robot) (-> pp mask)) (type? p enemy) (smoke-out? pp))
+         (+! (-> c robots) 1)
+         )
+        ((and (logtest? (process-mask metalhead) (-> pp mask)) (type? p enemy) (smoke-out? pp))
+         (+! (-> c metalheads) 1)
+         )
+        )
+      )
+    )
+  #f
+  )
+
+(defun smoke-census-reset ()
+  "Zero the census's most-seen counts."
+  (let ((c *smoke-census*))
+    (set! (-> c max-guards) 0)
+    (set! (-> c max-citizens) 0)
+    (set! (-> c max-robots) 0)
+    (set! (-> c max-metalheads) 0)
+    (set! (-> c max-hunting) 0)
+    (set! (-> c max-hellcats) 0)
+    (set! (-> c max-hellcat-units) 0)
+    )
+  (none)
+  )
+
+(defun smoke-census-take ()
+  "Count the units out now and raise the most-seen counts; the Hellcats are the traffic's guard-car
+units out (the type the mode spawns them as)."
+  (let ((c *smoke-census*))
+    (set! (-> c guards) 0)
+    (set! (-> c citizens) 0)
+    (set! (-> c robots) 0)
+    (set! (-> c metalheads) 0)
+    (set! (-> c hunting) 0)
+    (set! (-> c hellcat-units) 0)
+    (set! *smoke-near* #f)
+    (iterate-process-tree *active-pool* (the-as (function object object) smoke-census-one) *kernel-context*)
+    (set! (-> c max-guards) (max (-> c max-guards) (-> c guards)))
+    (set! (-> c max-citizens) (max (-> c max-citizens) (-> c citizens)))
+    (set! (-> c max-robots) (max (-> c max-robots) (-> c robots)))
+    (set! (-> c max-metalheads) (max (-> c max-metalheads) (-> c metalheads)))
+    (set! (-> c max-hunting) (max (-> c max-hunting) (-> c hunting)))
+    (set! (-> c max-hellcat-units) (max (-> c max-hellcat-units) (-> c hellcat-units)))
+    (set! (-> c max-hellcats)
+          (max (-> c max-hellcats)
+               (smoke-traffic (the int (traffic-type guard-car)) SMOKE_TI_ACTIVE)
+               )
+          )
+    )
+  (none)
+  )
+
+(defbehavior smoke-census-run process ((secs float))
+  "Take a census 4 times a second for secs seconds, then print the most of each kind seen."
+  (smoke-census-reset)
+  (dotimes (i (the int (* 4.0 secs)))
+    (smoke-census-take)
+    (smoke-wait 0.25)
+    )
+  (let ((c *smoke-census*))
+    (format 0 "SMOKE census at most: guards ~D citizens ~D robots ~D metalheads ~D hellcats ~D hunting-jak ~D~%"
+            (-> c max-guards) (-> c max-citizens) (-> c max-robots) (-> c max-metalheads) (-> c max-hellcats) (-> c max-hunting)
+            )
+    (format 0 "SMOKE census Hellcat processes at most ~D~%" (-> c max-hellcat-units))
+    )
+  (none)
+  )
+
+(defun smoke-print-types ()
+  "Print every traffic type's active count, pool and cap (traffic-type 0 to 28)."
+  (dotimes (k 29)
+    (format 0 "SMOKE type ~D active ~D want ~D target ~D~%" k
+            (smoke-traffic k SMOKE_TI_ACTIVE) (smoke-traffic k SMOKE_TI_WANT) (smoke-traffic k SMOKE_TI_TARGET)
+            )
+    )
+  (none)
+  )
+
+(defun smoke-print-pools ()
+  "Print the pool (want-count) and cap (target-count) of the three citizen types and the guards."
+  (begin
+    ;; format takes 8 arguments at most: two lines
+    (format 0 "SMOKE pools male ~D/~D female ~D/~D fat ~D/~D~%"
+            (smoke-traffic (the int (traffic-type civilian-male)) SMOKE_TI_WANT)
+            (smoke-traffic (the int (traffic-type civilian-male)) SMOKE_TI_TARGET)
+            (smoke-traffic (the int (traffic-type civilian-female)) SMOKE_TI_WANT)
+            (smoke-traffic (the int (traffic-type civilian-female)) SMOKE_TI_TARGET)
+            (smoke-traffic (the int (traffic-type civilian-fat)) SMOKE_TI_WANT)
+            (smoke-traffic (the int (traffic-type civilian-fat)) SMOKE_TI_TARGET)
+            )
+    (format 0 "SMOKE pools guard ~D/~D~%"
+            (smoke-traffic (the int (traffic-type guard-a)) SMOKE_TI_WANT)
+            (smoke-traffic (the int (traffic-type guard-a)) SMOKE_TI_TARGET)
+            )
+    )
+  (none)
+  )
+
+;; ----------------------------------------------------------------------------
+;; Setup
+;; ----------------------------------------------------------------------------
+
+(define *smoke-invuln-saved* #f)
+
+(defun smoke-invulnerable ((on? symbol))
+  "on?: Jak invulnerable (the secret), so that a guard's shot doesn't end a test; off: the player's
+own setting back. Nothing is saved."
+  (cond
+    (on?
+     (set! *smoke-invuln-saved* (logtest? (-> *game-info* secrets) (game-secrets invulnerable)))
+     (logior! (-> *game-info* secrets) (game-secrets invulnerable))
+     )
+    ((not *smoke-invuln-saved*)
+     (logclear! (-> *game-info* secrets) (game-secrets invulnerable))
+     )
+    )
+  (none)
+  )
+
+(defbehavior smoke-go process ((peace symbol) (alert symbol) (hellcats symbol) (crowds symbol) (continue string) (settle float))
+  "Set the mode's four switches as the Mods menu's flags do, warp Jak to a continue point of Jak 3's
+city and wait settle seconds for its traffic. Every run starts in the loaded city: when save slot 1
+boots elsewhere, Jak first goes to the port and the city's traffic levels load there (else a
+district's guard levels may not have loaded by the census, 2026-12-11)."
+  (when (not (let ((c (level-get *level* 'ctywide))) (and c (= (-> c status) 'active))))
+    (smoke-step "city first")
+    (start 'play (get-continue-by-name *game-info* "ctyport-start"))
+    (smoke-wait 3.0)
+    (let ((t0 (-> *display* real-clock frame-counter)))
+      (until (or (let ((c (level-get *level* 'ctywide))) (and c (= (-> c status) 'active)))
+                 (> (- (-> *display* real-clock frame-counter) t0) (seconds 90))
+                 )
+        (suspend)
+        )
+      )
+    (smoke-wait 15.0)
+    )
+  (smoke-step "switches")
+  (set! *mod-haven-city-breath-of-peace-peace* peace)
+  (set! *mod-haven-city-breath-of-peace-alert* alert)
+  (set! *mod-haven-city-breath-of-peace-hellcats* hellcats)
+  (set! *mod-haven-city-breath-of-peace-crowds* crowds)
+  (smoke-invulnerable #t)
+  (smoke-step continue)
+  (start 'play (get-continue-by-name *game-info* continue))
+  (smoke-wait 3.0)
+  (let ((t0 (-> *display* real-clock frame-counter)))
+    (until (or *target* (> (- (-> *display* real-clock frame-counter) t0) (seconds 60)))
+      (suspend)
+      )
+    )
+  (smoke-wait settle)
+  (none)
+  )
+
+;; ----------------------------------------------------------------------------
+;; The scenarios
+;; ----------------------------------------------------------------------------
+
+(defbehavior smoke-test-code process ()
+  ;; the main thread keeps 256 bytes of stack across a suspend unless told more
+  (stack-size-set! (-> self main-thread) 4096)
+  ;; run under the pause and START menus too, on the real clock
+  (process-mask-clear! (-> self mask) pause menu progress)
+  (set! (-> self clock) (-> *display* real-clock))
+  (format 0 "SMOKE start scenario ~D~%" SMOKE_SCENARIO)
+  ;; wait for Jak, then for the level around him
+  (let ((t0 (-> *display* real-clock frame-counter)))
+    (until (and *target* (> (- (-> *display* real-clock frame-counter) t0) (seconds 8)))
+      (suspend)
+      )
+    )
+  ;; Save slot 1, loaded here in every build: master-dev's debug boot no longer loads it (2026-10-10)
+  ;; while New Dawn's still does, and the city's traffic depends on the story's progress (an empty
+  ;; industrial section on a fresh game). Waits for the load's process to end, then for Jak.
+  (smoke-step "load save slot 1")
+  (let ((h (ppointer->handle (auto-save-command 'restore 0 0 *default-pool* #f)))
+        (t0 (-> *display* real-clock frame-counter))
+        )
+    (while (and (handle->process h) (< (- (-> *display* real-clock frame-counter) t0) (seconds 60)))
+      (suspend)
+      )
+    )
+  (let ((t0 (-> *display* real-clock frame-counter)))
+    (until (and *target* (> (- (-> *display* real-clock frame-counter) t0) (seconds 8)))
+      (suspend)
+      )
+    )
+  (case SMOKE_SCENARIO
+    ((1)
+     ;; peace: Freedom League guards and citizens in the industrial section (a Krimzon Guard district),
+     ;; no Krimzon Guard robot nor Metal Head
+     (smoke-go #t #f #f #f "ctyinda-start" 25.0)
+     (smoke-check "peace is enforced" *mod-haven-city-breath-of-peace-peace-active*)
+     (smoke-census-run 20.0)
+     (let ((c *smoke-census*))
+       (smoke-check "guards out" (> (-> c max-guards) 0))
+       (smoke-check "citizens out" (> (-> c max-citizens) 0))
+       (smoke-check "no Krimzon Guard robot" (zero? (-> c max-robots)))
+       (smoke-check "no Metal Head" (zero? (-> c max-metalheads)))
+       )
+     (smoke-shot "bop-peace")
+     (smoke-wait 1.0)
+     )
+    ((2)
+     ;; off: non-regression, every switch off: peace not enforced, no Hellcat, the citizens' stock
+     ;; pools; the census is the stock city's (the industrial section, as scenario 1), for the record
+     (smoke-go #f #f #f #f "ctyinda-start" 25.0)
+     (smoke-check "peace not enforced" (not *mod-haven-city-breath-of-peace-peace-active*))
+     (smoke-census-run 20.0)
+     (smoke-print-pools)
+     (smoke-print-types)
+     (smoke-check "no Hellcat" (zero? (-> *smoke-census* max-hellcat-units)))
+     (smoke-check "the fat citizens' stock pool (3 at most)"
+                  (<= (smoke-traffic (the int (traffic-type civilian-fat)) SMOKE_TI_WANT) 3)
+                  )
+     (smoke-shot "bop-off")
+     (smoke-wait 1.0)
+     )
+    ((3)
+     ;; Hellcats: the Freedom League's Hellcats fly in the traffic, three at most out of an alert
+     (smoke-go #f #f #t #f "ctyport-start" 5.0)
+     (smoke-step "wait for a Hellcat")
+     (let ((t0 (-> *display* real-clock frame-counter)))
+       (until (or (> (smoke-traffic (the int (traffic-type guard-car)) SMOKE_TI_ACTIVE) 0)
+                  (> (- (-> *display* real-clock frame-counter) t0) (seconds 60))
+                  )
+         (smoke-wait 0.5)
+         )
+       (format 0 "SMOKE first Hellcat after ~D ms~%" (/ (* 10 (- (-> *display* real-clock frame-counter) t0)) 3))
+       )
+     (smoke-census-run 20.0)
+     (smoke-print-types)
+     (smoke-check "Hellcats out" (> (-> *smoke-census* max-hellcat-units) 0))
+     (smoke-check "three Hellcats at most out of an alert" (<= (-> *smoke-census* max-hellcat-units) 3))
+     (smoke-shot "bop-hellcats")
+     (smoke-wait 1.0)
+     )
+    ((4)
+     ;; alert: an offence against the nearest guard (citizen-method-210, what the mode's hook in
+     ;; damage-enemy-from-attack! calls on an attack of Jak's) raises the alert and the guards hunt Jak
+     (smoke-go #f #t #f #f "ctyport-start" 20.0)
+     (smoke-census-take)
+     (let ((g *smoke-near*))
+       (smoke-check "a guard out" g)
+       (when g
+         (smoke-step "offence")
+         (smoke-offence g *target*)
+         (smoke-wait 3.0)
+         (format 0 "SMOKE alert level ~D music ~A~%" (smoke-alert-level)
+                 (-> *setting-control* user-current music)
+                 )
+         (smoke-check "the alert rose" (>= (smoke-alert-level) 1))
+         (smoke-census-run 5.0)
+         (smoke-check "guards hunt Jak" (> (-> *smoke-census* max-hunting) 0))
+         (smoke-shot "bop-alert")
+         (smoke-wait 1.0)
+         )
+       )
+     )
+    ((5)
+     ;; busier streets: the citizens' pools and caps (16/15 male and female, 10/9 fat)
+     (smoke-go #f #f #f #t "ctyport-start" 10.0)
+     (smoke-print-pools)
+     (begin
+       (smoke-check "male citizens 16/15"
+                    (and (= (smoke-traffic (the int (traffic-type civilian-male)) SMOKE_TI_WANT) 16)
+                         (= (smoke-traffic (the int (traffic-type civilian-male)) SMOKE_TI_TARGET) 15)
+                         )
+                    )
+       (smoke-check "fat citizens 10/9"
+                    (and (= (smoke-traffic (the int (traffic-type civilian-fat)) SMOKE_TI_WANT) 10)
+                         (= (smoke-traffic (the int (traffic-type civilian-fat)) SMOKE_TI_TARGET) 9)
+                         )
+                    )
+       )
+     (smoke-census-run 20.0)
+     (smoke-shot "bop-crowds")
+     (smoke-wait 1.0)
+     )
+    )
+  (set! *mod-haven-city-breath-of-peace-peace* #f)
+  (set! *mod-haven-city-breath-of-peace-alert* #f)
+  (set! *mod-haven-city-breath-of-peace-hellcats* #f)
+  (set! *mod-haven-city-breath-of-peace-crowds* #f)
+  (smoke-invulnerable #f)
+  (format 0 "SMOKE DONE~%")
+  (loop
+    (suspend)
+    )
+  )
+
+;; in *pc-pool*, which outlives the warps (start 'play)
+(process-spawn-function process smoke-test-code :name "smoke-test" :from *default-dead-pool* :to *pc-pool* :stack-size #x8000)

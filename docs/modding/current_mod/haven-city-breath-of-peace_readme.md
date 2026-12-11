@@ -1,14 +1,17 @@
-# Haven City: Breath of Peace (Jak 3): technical notes
+# Breath of Peace, a mode of Haven City: New Dawn for Jak 3's city: technical notes
 
-How the mod is built: its files, the vanilla hook points, how each feature works on Jak 3's city
-code, how to rebuild it, what to check in game, and the change log. Player-facing description:
-the root [`README.md`](../../../README.md). GOAL patterns referenced here live in the Lisp wiki
-([`.agents/skills/goal-lisp/wiki/`](../../../.agents/skills/goal-lisp/wiki/index.md)).
+How the Breath of Peace mode is built: its files, the vanilla hook points, how each feature works on
+Jak 3's city code and what to check in game. It was its own mod, Haven City: Breath of Peace, until it
+became part of Haven City: New Dawn; how the mod's modes share Jak 3's code, its menu and its tests is
+in the mod's developer guide, [`haven_city_new_dawn_readme.md`](haven_city_new_dawn_readme.md#10-the-modes-of-jak-3s-city).
+Player-facing description: the root [`README.md`](../../../README.md). GOAL patterns referenced here
+live in the Lisp wiki ([`.agents/skills/goal-lisp/wiki/`](../../../.agents/skills/goal-lisp/wiki/index.md)).
 
 ## 1. Features
 
-All four ship off. They are switched in [L3 + SELECT] > Mods > `haven-city-breath-of-peace` and can be
-combined freely.
+All four ship off. They are switched in [L3 + SELECT] > Mods > Haven City: New Dawn > Breath of Peace
+(Jak 3's city) and can be combined freely. Peace and the mod's Praxis invasion exclude each other:
+switching one on switches the other off.
 
 | Toggle | Effect |
 |---|---|
@@ -21,16 +24,18 @@ combined freely.
 
 | File | DGO | Role |
 |---|---|---|
-| `goal_src/jak3/pc/features/haven-city-breath-of-peace-menu.gc` | GAME | The four toggles and the Mods menu. Also the data the city code points GAME structures at (the peace borrow alias, the saved stock aliases), so nothing dangles when CWI unloads. |
-| `goal_src/jak3/levels/city/haven-city-breath-of-peace/haven-city-breath-of-peace.gc` | CWI | All gameplay code: peace, the alert port, the `h-hellcat` class and its pilot, the crowd pools. Linked right after `ctywide-init.o`. |
+| `goal_src/jak3/pc/features/haven-city-breath-of-peace-menu.gc` | GAME | The four toggles and their submenu, added to Haven City: New Dawn's entry of the Mods menu. Also the data the city code points GAME structures at (the peace borrow alias, the saved stock aliases), so nothing dangles when CWI unloads. |
+| `goal_src/jak3/levels/city/haven-city-breath-of-peace/haven-city-breath-of-peace.gc` | CWI | All gameplay code: peace, the alert port, the Hellcat class and its pilot, the crowd pools. Linked right after `ctywide-init.o`. Left out of the DGO of New Dawn's Jak 2 city, which links CWI's other objects (the `traffic.skip` list of `custom_assets/jak3/ports/jak2-haven-city/port.jsonc`). |
 
-Vanilla touch points, each marked `MOD haven-city-breath-of-peace`:
+Vanilla touch points, each marked `MOD haven-city-breath-of-peace`. New Dawn's Jak 2 city links the
+city's vanilla files without the mode's CWI code, so each hook that calls into that code asks
+`mod-haven-city-breath-of-peace-city?` (Jak 3's own city linked) first:
 
 | File | Change |
 |---|---|
 | `levels/city/common/ff-squad-control.gc` | `update` runs the mod's alert instead of `ff-squad-control-method-45` while the alert toggle is on, then calls the mod's per-frame entry point. |
 | `levels/city/traffic/citizen/guard.gc` | `damage-enemy-from-attack!`: an attack by Jak on a guard raises the alert to 1 (alert toggle only). |
-| `levels/city/traffic/traffic-manager.gc` | `traffic-object-spawn`: a `guard-car` case spawning `h-hellcat`. Stock never spawns `guard-car` (want-count 0). |
+| `levels/city/traffic/traffic-manager.gc` | `traffic-object-spawn`: a `guard-car` case spawning the mode's Hellcat (`mod-haven-city-breath-of-peace-hellcat-spawn`). Stock never spawns `guard-car` (want-count 0). |
 | `levels/city/ctywide-obs.gc` | `flitter-spawner`: no flitter while peace is enforced. |
 | `dgos/game.gd`, `dgos/cwi.gd` | The two new objects. |
 | `dgos/ctypesa.gd` | Hellcat texture pages 950/951 and `hellcat-ag`, art block kept sorted by decreasing size. |
@@ -38,10 +43,6 @@ Vanilla touch points, each marked `MOD haven-city-breath-of-peace`:
 
 Jak 3's `cgo-file` finds a new `.gc` by name under `goal_src/jak3` (`set-gsrc-folder!` indexes the
 tree), so `game.gp` needs no change.
-
-The mod's two covers (AGENTS.md rule 9) are `docs/img/mod/mod_cover_opengoal.png`, the launcher's card in 4:5,
-and `mod_cover_youtube.png`, the YouTube thumbnail and the launcher's mod page in 16:9: a capture of
-the city at peace with the title in Ottselesque.
 
 ## 3. How it works
 
@@ -96,7 +97,10 @@ not inherited.
 Jak 3 declares `h-hellcat`, maps it to traffic type `guard-car` and ships `*h-hellcat-constants*`
 and `skel-h-hellcat`, but never defines the class nor loads its art (`CTYCARC`). The mod:
 
-- defines `h-hellcat` on `h-car-base`, with the collision Jak 3's own `h-warf` uses on the same
+- defines the class, `mod-haven-city-breath-of-peace-hellcat` (Jak 3's own name `h-hellcat` stays
+  New Dawn's: its Jak 2 city defines an `h-hellcat` of its own, and a type name has one layout), on
+  `h-car-base`, with `h-hellcat`'s vehicle type, constants and skeleton; its own copy of
+  `vehicle-spawn` spawns it. It has the collision Jak 3's own `h-warf` uses on the same
   art, and Jak 2's front turret (joint 4) firing `guard-shot`;
 - spawns a pilot, `mod-haven-city-breath-of-peace-pilot`: a `vehicle-rider` on the Freedom League guard
   model, in the seated stance (`crimson-guard-car-stance-ja`). `crimson-guard-ag` holds every mesh
@@ -139,20 +143,12 @@ gives guards a pool of cap + 4 (engine cap: 20 per type). A type whose stock poo
 by the story or a mission) is left alone. Switching off restores multiplier 1.0 and caps of pool - 1.
 War-mode territories keep their own caps.
 
-## 4. Rebuild
+## 4. Rebuild and tests
 
-The decompiler config changed, so a fresh clone or a switch to this mod needs the extraction:
-
-```bash
-task set-game-jak3
-task extract                 # bakes hellcat-ag into out/jak3/fr3/ctypesa.fr3
-task compile-check
-task boot-game-retail        # Mods menu: L3 + SELECT
-```
-
-After switching from another mod, compile with the forced build described in
-[Switch to another mod](../guides/repository_workflow.md#switch-to-another-mod) instead of
-`task compile-check`. No C++ changes: the base binaries are enough.
+The mode builds with the rest of Haven City: New Dawn ([its guide, 8](haven_city_new_dawn_readme.md#8-building-and-testing)):
+`task extract` bakes `hellcat-ag` into `out/jak3/fr3/ctypesa.fr3`. Its smoke scenarios are in
+[`haven-city-breath-of-peace_smoke.gc`](haven-city-breath-of-peace_smoke.gc), their results in the
+mod's [test notebook](haven_city_new_dawn_tests.md); the checks below are the ones played by hand.
 
 ## 5. In-game checks
 
@@ -163,7 +159,7 @@ After switching from another mod, compile with the forced build described in
 | Peace on, start a city mission with enemies (port fight, HQ defence) | The mission's enemies spawn: peace steps aside. |
 | Alert on, shoot a civilian | Minimap ring pulses red, battle music starts, guards attack Jak. |
 | Alert on, wait about 30 s away from guards | Guards stand down, music and minimap return to normal. |
-| Hellcats on | Hellcats with a guard at the controls fly the traffic lanes. Jak cannot board them. |
+| Hellcats on | Hellcats with a guard at the controls fly the traffic lanes. |
 | Hellcats and alert on, shoot a Hellcat | It chases Jak and fires its front gun. |
 | Hellcat pilot | Blue guard, no dark guard mesh, no weapon. |
 | Steal a Hellcat (triangle) | Jak flies it; the pilot drops as a guard on foot and the alert reaches 2. |
@@ -177,12 +173,3 @@ After switching from another mod, compile with the forced build described in
 - Jak 2's alarm sound effect is not played: the alert uses the battle music only.
 - Jak cannot use his own gun while flying a Hellcat (constants flag `#x20` off, unlike the city
   cars): the Hellcat's front gun replaces it.
-
-## 7. Change log
-
-| Date | Change |
-|---|---|
-| 2026-10-04 | First version: peace, Jak 2 alert system, Freedom League Hellcats. Compiles (forced build, 3508 targets), `hellcat-ag` baked into `ctypesa.fr3`. Played by the user: the three features work. Open: the pilot shows every guard mesh variant at once, and Jak can hang on a Hellcat but not fly it. |
-| 2026-10-04 | Pilot shows a regular blue guard (guard mesh masks). Hellcats can be stolen (no `no-hijack`; alert dropped on boarding). New toggle "Busier streets": bigger citizen and guard pools, about one fat citizen in four. Played by the user: all three work, engine sound fine while Jak flies a Hellcat. |
-| 2026-10-04 | Jak fires the stolen Hellcat's front gun with R1. Played by the user: works. |
-| 2026-10-04 | Renamed from Peaceful Haven City to Haven City: Breath of Peace (repository `jak3-mod-haven-city-breath-of-peace`, catalog key `haven-city-breath-of-peace`, which no longer collides with the Jak 2 mod's key). Code symbols, files and the Mods-menu entry follow the new slug. |

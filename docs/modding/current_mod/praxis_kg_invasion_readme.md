@@ -1,14 +1,16 @@
-# Praxis KG Invasion — developer notes
+# The Praxis invasion, a mode of Haven City: New Dawn for Jak 3's city — developer notes
 
-This document explains how the Jak 3 mod Praxis KG Invasion works: its switch and zones, the Jak 2
-models, the hooks in Jak 3's code, and how it was tested. The player guide is the root `README.md`.
-The feature comes from the mod Haven City: New Dawn, where it was the war's second mode; it was
-taken out of that mod and made standalone.
+This document explains how the Praxis invasion mode works: its switch and zones, the Jak 2 models,
+the hooks in Jak 3's code, and how it was tested. The player guide is the root `README.md`. The
+feature began in Haven City: New Dawn as the war's second mode, was its own mod for a while (Praxis
+KG Invasion) and is part of New Dawn again; how the mod's modes share Jak 3's code, its menu and its
+tests is in the mod's developer guide,
+[`haven_city_new_dawn_readme.md`](haven_city_new_dawn_readme.md#10-the-modes-of-jak-3s-city).
 
 ## 1. What it does
 
-With the switch on (Mods menu, L3 + SELECT, **Praxis KG Invasion**), in Jak 3's city, at any point
-of the story:
+With the switch on (Mods menu, L3 + SELECT, **Haven City: New Dawn > Praxis invasion (Jak 3's
+city) > Invasion on**), in Jak 3's city, at any point of the story:
 
 - the faction praxis-kguard (Jak 2's red and yellow Krimzon Guards, and red jetpack guards) fights
   the Freedom League's blue guards and blue jetpack guards in the conflict zones;
@@ -26,19 +28,20 @@ of the story:
 
 A Jak 3 mission in the city (a `task-manager` process) sets its own factions and units: the
 invasion steps aside until it ends. The switch is off at every boot; nothing changes while it is off.
+Switching it on switches the mod's Breath of Peace peace off, and the other way round: peace empties
+the city the invasion fights in.
 
 ## 2. Files
 
 | File | Role |
 |---|---|
-| `goal_src/jak3/pc/features/praxis-kg-invasion.gc` (GAME) | Switch, zones, models' skeleton groups, looks and sides, every hook Jak 3's code calls, Mods menu entry |
-| `goal_src/jak3/levels/city/war/pki-city.gc` (CWI) | The director: mission check, looks count, hatreds, citizens' panic; started by a wrapper of `traffic-manager-method-16` |
+| `goal_src/jak3/pc/features/praxis-kg-invasion.gc` (GAME) | Switch, zones, models' skeleton groups, looks and sides, every hook Jak 3's code calls, its submenu of Haven City: New Dawn's Mods menu entry |
+| `goal_src/jak3/levels/city/war/pki-city.gc` (CWI) | The director: mission check, looks count, hatreds, citizens' panic; started by a wrapper of `traffic-manager-method-16` (which wraps the war's own wrapper, `hj2-war-city.gc`, linked before it). Left out of the DGO of New Dawn's Jak 2 city (the port manifest's `traffic.skip` list) |
 | `custom_assets/jak3/models/models.jsonc` | The six models' and the fight music's recipe for master-dev's `mod_models` |
 | `custom_assets/jak3/models/custom_levels/pki-*.glb` | The models `build-actor` reads |
 | `custom_assets/jak3/models/ctypesa/`, `ctypesc/` | The same meshes, baked into those levels' `.fr3` by `task extract` |
 | `goal_src/jak3/dgos/game.gd`, `cwi.gd`, `ctypesa.gd`, `ctypesc.gd`, `goal_src/jak3/game.gp` | Links the two `.gc` files and the six art groups |
-| `docs/modding/current_mod/praxis-kg-invasion_smoke.gc`, `praxis-kg-invasion_tests.md` | The smoke test scenarios and the test notebook (section 6) |
-| `docs/img/mod/mod_cover_opengoal.png`, `mod_cover_youtube.png` | The mod's two covers (AGENTS.md rule 9): the launcher's card in 4:5, the YouTube thumbnail and the launcher's mod page in 16:9. Both are a crop of `invasion-jetpacks.jpg` with the title in Ottselesque |
+| `docs/modding/current_mod/praxis-kg-invasion_smoke.gc` | The smoke test scenarios (section 6) |
 
 ## 3. Models
 
@@ -107,7 +110,9 @@ mission.
 ## 5. Hooks in Jak 3's code
 
 Each marked line (`og:praxis-kg-invasion`) calls a function of `praxis-kg-invasion.gc` that answers
-like the stock code while the invasion is off.
+like the stock code while the invasion is off. Most of them sit next to a war hook of the mod
+(`og:jak2-haven-city`) on the same line of Jak 3's code: the two calls are composed there, each
+answering like the stock code outside its own mode (the mod's guide, 10).
 
 | File | Hook | Purpose |
 |---|---|---|
@@ -126,9 +131,10 @@ The faction praxis-kguard is attack-controller target type 13, free in Jak 3's t
 
 ## 6. Tests
 
-The smoke tests are in [`praxis-kg-invasion_tests.md`](praxis-kg-invasion_tests.md) (scenarios in
-[`praxis-kg-invasion_smoke.gc`](praxis-kg-invasion_smoke.gc)); the mod's showcase, with their GIFs
-and screenshots, is its Claude artifact, https://claude.ai/artifact/9Zq2KiZdh5ZhsXY5cjS29H. The first runs, before the notebook:
+The smoke tests are in the mod's [test notebook](haven_city_new_dawn_tests.md) (scenarios in
+[`praxis-kg-invasion_smoke.gc`](praxis-kg-invasion_smoke.gc)), the standalone mod's results next to
+the merged mod's; their GIFs and screenshots are in the mod's artifact (the mod's guide). The first
+runs, before the notebook:
 
 Run on 2026-11-04 with a debug boot, the save of slot 1, Jak invulnerable, every zone on: 80 s in
 the port, then 50 s in the industrial section, a count every 10 s.
