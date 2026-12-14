@@ -57,8 +57,8 @@ common 1.4.17)."
 ;; invasion adds three entries: the Freedom League's guards and praxis-kguard hate each other most
 ;; (0.9, full up to 100 m, up to 160 m); praxis-kguard hates the citizens 0.7, full up to 10 m, a
 ;; quarter at 60 m, up to 100 m (a citizen near a Krimzon Guard is shot before a guard further
-;; away); and Jak 0.6, as Jak 3's KG robots do. The KG robots and the Metal Heads have no entry
-;; towards it, nor it towards them.
+;; away); and Jak 1.2, more than the Freedom League (Jak 3's KG robots: 0.6). The KG robots and
+;; the Metal Heads have no entry towards it, nor it towards them.
 
 ;; the table's length with the invasion's 3 entries (Jak 3's 11 and the empty entry 0, then 3)
 (defconstant PKI_HATRED_COUNT 15)
@@ -90,9 +90,11 @@ entries on top (see above). Returns nothing. Side effect: *cty-attack-controller
           (set! (-> civ max-consider-dist) (meters 100))
           (set-hatred-indices ctrl civ PKI_TARGET_PRAXIS 1)
           )
-        ;; Jak, as Jak 3's KG robots (its own entry 0.6: 60 m full, up to 100 m)
+        ;; Jak, above the other side's guards (1.2: 60 m full, half at 60 m, up to 100 m): a Krimzon
+        ;; Guard within about 30 m of Jak takes him before a Freedom League guard, and as Jak's
+        ;; attackers fill up (4 at most, attacker-scale) the next ones go back to the guards
         (let ((jak (push-back-hatred ctrl)))
-          (set! (-> jak hatred) 0.6)
+          (set! (-> jak hatred) 1.2)
           (set! (-> jak hatred-dist) (meters 60))
           (set! (-> jak dist-scale) 0.5)
           (set! (-> jak attacker-scale) 0.01)

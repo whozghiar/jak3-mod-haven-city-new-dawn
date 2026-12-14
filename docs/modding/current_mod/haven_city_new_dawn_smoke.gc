@@ -1784,6 +1784,162 @@ fix (mod-haven-city-breath-of-peace-spheres-hit-jak) undone, to show what Jak me
   )
 
 ;; ----------------------------------------------------------------------------
+;; The ships' models (scenario 25), the saves' mark (26), the Krimzon Guard on Jak (27)
+;; ----------------------------------------------------------------------------
+
+;; the ships' skeletons: Breath of Peace's (CTYPESA) and New Dawn's Jak 2 world's (havenj2)
+(define-extern *bop-hellcat-blue-sg* skeleton-group)
+(define-extern *bop-hellcat-red-sg* skeleton-group)
+(define-extern *bop-guard-bike-blue-sg* skeleton-group)
+(define-extern *bop-guard-bike-red-sg* skeleton-group)
+(define-extern *hj2-hellcat-blue-sg* skeleton-group)
+(define-extern *hj2-hellcat-red-sg* skeleton-group)
+(define-extern *hj2-guard-bike-sg* skeleton-group)
+(define-extern *hj2-guard-bike-red-sg* skeleton-group)
+(define-extern pki-kg? (function process symbol))
+
+(defun smoke-show-model ((sg skeleton-group) (ahead float) (side float))
+  "Spawn a manipy drawing sg (its art group loaded) ahead meters in front of Jak and side meters to
+his right, 1 m up, side on to the camera. Prints the art group it draws. Returns its handle."
+  (let ((pos (new 'stack-no-clear 'vector))
+        (right (new 'stack-no-clear 'vector))
+        )
+    (smoke-front-point pos ahead side)
+    (+! (-> pos y) 4096.0)
+    (let ((p (process-spawn manipy :init manipy-init pos #f sg #f 0 :name "smoke-model" :to *entity-pool*)))
+      (when p
+        (vector-! right (-> *target* control trans) (-> *math-camera* trans))
+        (set! (-> right y) 0.0)
+        (vector-normalize! right 1.0)
+        (set-vector! right (-> right z) 0.0 (- (-> right x)) 1.0)
+        (forward-up->quaternion (-> (the-as process-drawable (ppointer->process p)) root quat) right (new 'static 'vector :y 1.0 :w 1.0))
+        (format 0 "SMOKE model ~S at ~,,1fm ahead, ~,,1fm right~%" (smoke-art-name (ppointer->process p)) ahead side)
+        )
+      (ppointer->handle p)
+      )
+    )
+  )
+
+(defbehavior smoke-show-pair process ((a skeleton-group) (b skeleton-group) (ahead float) (side float) (shot string))
+  "Show a (blue) on the left and b (red) on the right, side meters off Jak's line, ahead meters in front
+of him; check both are drawn; take the picture shot with the HUD hidden; then remove them."
+  (let ((ha (smoke-show-model a ahead (- side)))
+        (hb (smoke-show-model b ahead side))
+        )
+    (let ((t0 (-> *display* real-clock frame-counter)))
+      (while (< (- (-> *display* real-clock frame-counter) t0) (seconds 2))
+        (hide-hud-quick #t)
+        (smoke-frame)
+        )
+      )
+    (smoke-check "both models drawn" (and (handle->process ha) (handle->process hb)))
+    (smoke-shot shot)
+    (smoke-wait 1.0)
+    (if (handle->process ha)
+        (deactivate (handle->process ha))
+        )
+    (if (handle->process hb)
+        (deactivate (handle->process hb))
+        )
+    )
+  (none)
+  )
+
+(defun smoke-slots-print ()
+  "Print each memory card slot as the load screen last read it: present, the mark in word 4 of its
+preview data, and whether this game loads it (mods-save-slot-loadable?)."
+  (dotimes (i 4)
+    (format 0 "SMOKE slot ~D: present ~D, mark #x~X, loadable ~A~%"
+            (+ i 1)
+            (-> *progress-save-info* file i present)
+            (-> (the-as (pointer int32) (-> *progress-save-info* file i blind-data)) 4)
+            (mods-save-slot-loadable? i)
+            )
+    )
+  (none)
+  )
+
+(defun smoke-load-screen-state ()
+  "The START menu's state (select-load on the load screen), #f with the menu closed."
+  (if *progress-process*
+      (-> *progress-process* 0 current)
+      #f
+      )
+  )
+
+(deftype smoke-kg (structure)
+  ((kg       int32)   ;; Krimzon Guards out now (on foot: crimson-guard, hj2-kg-soldier)
+   (on-jak   int32)   ;; of them, whose focus is Jak
+   (on-foe   int32)   ;; of them, whose focus is something else
+   (most     int32 3) ;; the most seen of each
+   )
+  )
+
+(define *smoke-kg* (new 'static 'smoke-kg))
+
+(defun smoke-kg-one ((p process-tree))
+  "iterate-process-tree callback: count a Krimzon Guard on foot out (pki-kg? in Jak 3's city,
+hj2-war-kg? in Jak 2's), and whom it focuses."
+  (when (type? p process)
+    (let* ((pp (the-as process p))
+           (sym (-> pp type symbol))
+           (c *smoke-kg*)
+           )
+      (when (and (or (= sym 'crimson-guard) (= sym 'hj2-kg-soldier))
+                 (not (focus-test? (the-as process-focusable pp) inactive dead))
+                 (or (pki-kg? pp) (hj2-war-kg? pp))
+                 )
+        (+! (-> c kg) 1)
+        (let ((f (handle->process (-> (the-as enemy pp) focus handle))))
+          (cond
+            ((and f (= f *target*))
+             (+! (-> c on-jak) 1)
+             )
+            (f
+             (+! (-> c on-foe) 1)
+             )
+            )
+          )
+        )
+      )
+    )
+  #f
+  )
+
+(defbehavior smoke-kg-watch process ((tag string) (secs int))
+  "For secs seconds, count the Krimzon Guards out and whom they focus (Jak or a foe), print it every
+5 s, then check some took Jak and some still fought a foe."
+  (dotimes (i 3)
+    (set! (-> *smoke-kg* most i) 0)
+    )
+  (let ((t0 (-> *display* real-clock frame-counter))
+        (next 0)
+        )
+    (while (< (- (-> *display* real-clock frame-counter) t0) (* secs 300))
+      (let ((c *smoke-kg*))
+        (set! (-> c kg) 0)
+        (set! (-> c on-jak) 0)
+        (set! (-> c on-foe) 0)
+        (iterate-process-tree *active-pool* smoke-kg-one *null-kernel-context*)
+        (set! (-> c most 0) (max (-> c most 0) (-> c kg)))
+        (set! (-> c most 1) (max (-> c most 1) (-> c on-jak)))
+        (set! (-> c most 2) (max (-> c most 2) (-> c on-foe)))
+        (when (>= (- (-> *display* real-clock frame-counter) t0) (* next 300))
+          (format 0 "SMOKE ~S at ~D s: KG out ~D, on Jak ~D, on a foe ~D~%" tag next (-> c kg) (-> c on-jak) (-> c on-foe))
+          (+! next 5)
+          )
+        )
+      (smoke-frame)
+      )
+    )
+  (format 0 "SMOKE ~S: KG out at most ~D, on Jak at most ~D, on a foe at most ~D~%"
+          tag (-> *smoke-kg* most 0) (-> *smoke-kg* most 1) (-> *smoke-kg* most 2))
+  (smoke-check "Krimzon Guards took Jak" (> (-> *smoke-kg* most 1) 0))
+  (smoke-check "Krimzon Guards still fought a foe" (> (-> *smoke-kg* most 2) 0))
+  (none)
+  )
+
+;; ----------------------------------------------------------------------------
 ;; The scenarios
 ;; ----------------------------------------------------------------------------
 
@@ -2703,6 +2859,135 @@ fix (mod-haven-city-breath-of-peace-spheres-hit-jak) undone, to show what Jak me
      (smoke-print-alert "1 s after the war on")
      (smoke-check "the war on: the alert is back to level 0" (zero? (smoke-alert-level)))
      (smoke-check "the war on: no red minimap" (not (-> *game-info* wanted-flash)))
+     (mod-jak2-haven-city-set-war #f)
+     )
+    ((25)
+     ;; ships-look: the blue and red Hellcats and guard bikes drawn side by side, Breath of Peace's in
+     ;; Jak 3's port, then New Dawn's in Jak 2's port: one model each (its intact parts only, no
+     ;; damaged part drawn over them), then a blue Hellcat of Jak 2's traffic parked
+     ((-> *mod-haven-city-breath-of-peace-menu* entries 0 on-confirm))
+     (smoke-invulnerable #t)
+     (smoke-step "ctyport-start")
+     (start 'play (get-continue-by-name *game-info* "ctyport-start"))
+     (smoke-wait 25.0)
+     (smoke-show-pair *bop-hellcat-blue-sg* *bop-hellcat-red-sg* 16.0 5.0 "bop-hellcats")
+     (smoke-show-pair *bop-guard-bike-blue-sg* *bop-guard-bike-red-sg* 8.0 2.5 "bop-bikes")
+     (mod-haven-city-breath-of-peace-set-enabled #f)
+     (smoke-go #f "hj2-ctyport-start" 25.0)
+     (smoke-show-pair *hj2-hellcat-blue-sg* *hj2-hellcat-red-sg* 16.0 5.0 "nd-hellcats")
+     (smoke-show-pair *hj2-guard-bike-sg* *hj2-guard-bike-red-sg* 8.0 2.5 "nd-bikes")
+     (smoke-park-shot (traffic-type guard-car) 'h-hellcat "hj2-hellcat-blue" "nd-hellcat-parked" #f)
+     )
+    ((26)
+     ;; save-mark: the load screen with New Dawn's save (slot 4, made in Jak 2's world, marked HJ2S):
+     ;; loadable while New Dawn registers the mark; with the mark unregistered (as in a game without
+     ;; the mod) the slot is greyed out, "Mod not installed" under it, and a confirm on it loads
+     ;; nothing. Mark back: a confirm loads it, and the save switches New Dawn's Jak 2 world on
+     (mod-jak2-haven-city-set-enabled #f)
+     (mod-haven-city-breath-of-peace-set-enabled #f)
+     (smoke-step "load screen")
+     (activate-progress *dproc* 'select-load)
+     (smoke-wait 4.0)
+     (smoke-slots-print)
+     (smoke-check "the load screen open" (= (smoke-load-screen-state) 'select-load))
+     (smoke-check "the card read" (= (-> *progress-save-info* inited) 1))
+     (smoke-check "slot 4 holds New Dawn's mark" (= (-> (the-as (pointer int32) (-> *progress-save-info* file 3 blind-data)) 4) #x484a3253))
+     (smoke-check "mark registered: slot 4 loadable" (mods-save-slot-loadable? 3))
+     (smoke-step "mark unregistered")
+     (dotimes (i 8)
+       (if (= (-> *mods-save-marks* i) #x484a3253)
+           (set! (-> *mods-save-marks* i) 0)
+           )
+       )
+     (smoke-slots-print)
+     (smoke-check "mark unknown: slot 4 not loadable" (not (mods-save-slot-loadable? 3)))
+     (smoke-check "mark unknown: slot 1 still loadable" (mods-save-slot-loadable? 0))
+     (dotimes (i 3)
+       (smoke-tap (pad-buttons down) 2)
+       (smoke-wait 0.5)
+       )
+     (format 0 "SMOKE option ~D~%" (-> *progress-process* 0 option-index))
+     (smoke-wait 1.0)
+     (smoke-shot "save-locked")
+     (smoke-wait 1.0)
+     (smoke-tap (pad-buttons x) 2)
+     (smoke-wait 2.0)
+     (format 0 "SMOKE after a confirm on the locked slot: ~A~%" (smoke-load-screen-state))
+     (smoke-check "a confirm on the locked slot loads nothing" (= (smoke-load-screen-state) 'select-load))
+     (smoke-step "mark registered again")
+     (mods-save-mark-register #x484a3253)
+     (smoke-wait 1.0)
+     (smoke-shot "save-unlocked")
+     (smoke-wait 1.0)
+     (smoke-check "Jak 2's world off before the load" (not *mod-jak2-haven-city-enabled*))
+     (smoke-tap (pad-buttons x) 2)
+     (smoke-wait 5.0)
+     (let ((t0 (-> *display* real-clock frame-counter)))
+       (until (or (and *target* (hj2-world-level-active? (the-as level #f)))
+                  (> (- (-> *display* real-clock frame-counter) t0) (seconds 60))
+                  )
+         (smoke-frame)
+         )
+       )
+     (smoke-wait 5.0)
+     (format 0 "SMOKE after the load: New Dawn ~A, continue ~S~%" *mod-jak2-haven-city-enabled*
+             (if (-> *game-info* current-continue) (-> *game-info* current-continue name) "none"))
+     (smoke-check "the save switched Jak 2's world on" *mod-jak2-haven-city-enabled*)
+     (smoke-check "Jak is in Jak 2's world" (hj2-world-level-active? (the-as level #f)))
+     (smoke-shot "save-loaded")
+     )
+    ((27)
+     ;; kg-on-jak: Breath of Peace's Music and its two exclusive options, then the Krimzon Guard on
+     ;; Jak. Jak 2's city music picked, the city's music is Jak 2's out of a fight. The Praxis invasion
+     ;; on switches the alert off, the alert on switches the invasion off. The invasion on in Jak 3's
+     ;; port, then the war in Jak 2's city: for 40 s each, Krimzon Guards take Jak and others still
+     ;; fight the Freedom League
+     ((-> *mod-haven-city-breath-of-peace-menu* entries 0 on-confirm))
+     ((-> (the-as popup-menu-submenu (-> *mod-haven-city-breath-of-peace-menu* entries 5)) entries 1 on-confirm))
+     (smoke-check "Music: Jak 2's city picked" (= *mod-haven-city-breath-of-peace-city-music* 'j2city1))
+     (smoke-invulnerable #t)
+     (smoke-step "ctyport-start")
+     (start 'play (get-continue-by-name *game-info* "ctyport-start"))
+     (smoke-wait 25.0)
+     (format 0 "SMOKE music now ~A~%" (-> *setting-control* user-current music))
+     (smoke-check "the city plays Jak 2's music" (= (-> *setting-control* user-current music) 'j2city1))
+     (smoke-check "defaults: the alert on, the invasion off" (and *mod-haven-city-breath-of-peace-alert* (not *mod-praxis-kg-invasion*)))
+     ((-> *mod-haven-city-breath-of-peace-menu* entries 3 on-confirm))
+     (smoke-check "the invasion on: the alert off" (and *mod-praxis-kg-invasion* (not *mod-haven-city-breath-of-peace-alert*)))
+     ((-> *mod-haven-city-breath-of-peace-menu* entries 2 on-confirm))
+     (smoke-check "the alert on: the invasion off" (and *mod-haven-city-breath-of-peace-alert* (not *mod-praxis-kg-invasion*)))
+     ((-> *mod-haven-city-breath-of-peace-menu* entries 3 on-confirm))
+     (smoke-check "the invasion on again: the alert off" (and *mod-praxis-kg-invasion* (not *mod-haven-city-breath-of-peace-alert*)))
+     (smoke-wait 20.0)
+     (smoke-kg-watch "Praxis invasion" 40)
+     (smoke-shot "kg-on-jak-invasion")
+     (format 0 "SMOKE music in the invasion ~A~%" (-> *setting-control* user-current music))
+     (mod-praxis-kg-invasion-set #f)
+     (set! *mod-haven-city-breath-of-peace-city-music* #f)
+     (mod-haven-city-breath-of-peace-set-enabled #f)
+     (smoke-go #t "havenj2-start" 25.0)
+     (smoke-kg-watch "the war" 40)
+     (smoke-shot "kg-on-jak-war")
+     (mod-jak2-haven-city-set-war #f)
+     )
+    ((28)
+     ;; kg-on-jak-before: scenario 27's war with Jak's hatred put back to 0.6, its value before the
+     ;; fix, to compare. The attack controller's type is CWI's, unknown in GAME: its table is reached by
+     ;; raw offsets (a basic's field at layout offset k is k - 4 past its pointer: hatred-vals at 8;
+     ;; the inline array's length at 0, its entries of 24 bytes from 12, the hatred first), checked by
+     ;; reading 1.2 in the last entry, Jak's, first
+     (smoke-go #t "havenj2-start" 25.0)
+     (let* ((arr (-> (the-as (pointer int32) (+ (the-as int *cty-attack-controller*) 8)) 0))
+            (len (-> (the-as (pointer int32) arr) 0))
+            (jak (the-as (pointer float) (+ arr 12 (* 24 (+ len -1)))))
+            )
+       (format 0 "SMOKE hatred table: ~D entries, the last ~f~%" len (-> jak 0))
+       (smoke-check "the last entry is Jak's, 1.2" (= (-> jak 0) 1.2))
+       (if (= (-> jak 0) 1.2)
+           (set! (-> jak 0) 0.6)
+           )
+       )
+     (smoke-kg-watch "the war, Jak at 0.6" 40)
      (mod-jak2-haven-city-set-war #f)
      )
     )

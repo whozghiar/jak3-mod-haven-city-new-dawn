@@ -23,11 +23,13 @@ city, at any point of the story:
   with a Krimzon Guard pilot, in the zones only, against its blue ones (the mod's guide, 10). The red
   ships attack the Freedom League's guards on the ground (and Jak), the blue ones the Krimzon Guard's;
   no ship takes a citizen or another ship as its foe. No troop transport flies;
-- switching the invasion on switches Breath of Peace's alert off, so that the guards fight the
-  Krimzon Guard rather than Jak; it can be switched back on;
+- the invasion and Breath of Peace's alert are one at a time: switching one on switches the other
+  off, so that the guards fight the Krimzon Guard rather than Jak;
 - Jak's gun never aims by itself at a Freedom League guard or a blue ship (`pki-no-aim?`);
-- the citizens flee, and the Krimzon Guards attack them and Jak;
-- the fight music is Jak 2's music of the fight against Baron Praxis (Jak 2's `DANGER4.MUS`,
+- the citizens flee, and the Krimzon Guards attack them and Jak: Jak's hatred, 1.2, falls 0.01 a
+  meter, so a Krimzon Guard within 30 m of him takes him before a Freedom League guard (0.9), up to
+  four at once (Jak 3's `attacker-scale`), and the others keep fighting the guards;
+- the fight music, unless Breath of Peace's Music page picks another, is Jak 2's music of the fight against Baron Praxis (Jak 2's `DANGER4.MUS`,
   `drill-baron.gc`'s `'danger4`) instead of Jak 3's `fight1`: copied from the player's Jak 2 disc to
   `custom_assets/jak3/music/PKIDANG4.MUS` with the models (section 3), then by `game.gp` next to Jak
   3's files, played as `'pkidang4` (the two games share the music format; Haven City: New Dawn plays
@@ -79,7 +81,8 @@ stock turrets, which only go out outside the zones. Its idle and forward-flight 
 clip frame a 60th of a second (`PKI_HOVER_RATE`: the rip's 15 frames a second; 0.5 played them twice
 too fast, the mod Battlefront's measure). A red one registers as the faction praxis-kguard, a blue one
 as a rifle guard (type 4), so that each side's guards seek out the other side's jetpacks only. The
-jetpack guards hate the other side's jetpacks most (0.9, `pki-hover-hatred`), then its guards (0.5).
+jetpack guards hate the other side's jetpacks most (0.9, `pki-hover-hatred`), then Jak for a red
+one (0.6), then the other side's guards (0.5).
 Jak 3's flying turret only targets what is below it (`kg-squad-member-method-219`): `pki-hover-sees?`
 lets a jetpack guard also target the other side's jetpack above it, within the same 60 m across and
 15 m up or down (without it, of two jetpacks at the same height only the higher one aimed at the

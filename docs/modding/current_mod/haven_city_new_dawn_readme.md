@@ -267,7 +267,7 @@ leave the faction alone, as it leaves them. The director adds its entries (`hj2-
 | Blue guards | Krimzon Guards | 0.9 | up to 160 m (full up to 100 m) |
 | Krimzon Guards | Blue guards | 0.9 | up to 160 m |
 | Krimzon Guards | Citizens | 0.7 | up to 100 m |
-| Krimzon Guards | Jak | 0.6 | up to 100 m (as Jak 3's KG robots) |
+| Krimzon Guards | Jak | 1.2 | up to 100 m (full at 0 m, half from 60 m) |
 
 Counted in a test, 3 minutes of war: 7 to 10 Krimzon Guards aiming at blue guards and as many blue
 guards aiming at them, every 10 s. Until then the Krimzon Guards registered as KG robots (9), which
@@ -275,6 +275,10 @@ made them one faction with Jak 3's robots.
 
 A unit picks the target with the best score, its hatred times a distance factor. With 0.4 the
 Krimzon Guards never chose a citizen over a guard; 0.7 has 4 to 7 of them chasing citizens at once.
+Jak's 1.2 falls 0.01 a meter: a Krimzon Guard within 30 m of him scores him above a blue guard
+(0.9), one further away keeps to the guards. A target already held counts double, so a Krimzon
+Guard busy with a blue guard stays on it, and each attacker Jak gains lowers his score (4 at most,
+`attacker-scale` 0.01): the Krimzon Guard fights Jak and the Freedom League at once.
 The stock table comes back when the war stops, unless a Jak 3 mission set its own.
 
 ### 5.3 Weapons
@@ -469,7 +473,7 @@ League. They are Jak 3's `flying-turret` drawn with Jak 2's jetpack guard (`hj2-
 4 out at most during the war (`HJ2_WAR_JETPACKS`), two of each side, and none with the war off.
 
 Who they shoot (`hj2-war-hover-hatred`): a jetpack guard of the other side first (0.9), then the
-other side's guards on foot (0.5); Jak for a red one; never their own side. The guards on foot of
+other side's guards on foot (0.5); Jak for a red one (0.6); never their own side. The guards on foot of
 each side shoot the other side's jetpack guards and leave their own alone (the red ones register
 as the faction praxis-kguard, the blue ones as Jak 3's rifle guards, `hj2-war-attacker-type`).
 
@@ -543,9 +547,19 @@ level port: `bop-hellcat-blue` and `bop-guard-bike-blue`, from the rip of Jak 2'
 by `game.gp` (`build-actor`) into `CTYPESA` and baked into `ctypesa.fr3` by `task extract`. The mod's
 texture pack is unchanged.
 
+**Intact parts only.** Jak 2's Hellcat and guard bike hold each section in three states, intact,
+damaged and broken, and the game shows one of them by the vehicle's damage. A build-actor model
+has no segment table, so a model of the whole rip draws the three states over each other: the
+textures look layered. Every Hellcat and guard bike model of the mod keeps the intact state's
+primitives alone (`"prims"`): 46 to 88 of the Hellcat's rip, 11 to 21 of the guard bike's, in
+`models.jsonc` and the port manifest. They stay intact-looking when hit. How the primitives were
+found: Lisp wiki, `jak3.md`, 4.35.
+
 ![A blue anti-air turret](../../img/mod/turret-blue.jpg)
 
-![Breath of Peace's guard bike and Hellcat, parked side by side in Jak 3's port](../../img/mod/bop-patrols.jpg)
+| | |
+|---|---|
+| ![Breath of Peace's Hellcat in red and in blue, intact parts only (test `ships-look`)](../../img/mod/ships-hellcats-blue-red.jpg) | ![Breath of Peace's guard bike in red and in blue (test `ships-look`)](../../img/mod/ships-bikes-blue-red.jpg) |
 
 | | |
 |---|---|
@@ -815,7 +829,8 @@ entries are greyed out while it is off (`entry-disabled?`), and "Select conflict
 the invasion is off. Switching one mode on switches the other off, and switching New Dawn off while
 Jak is in Jak 2's world sends him to Jak 3's Freedom HQ (the continue `freehq-start`). Switching
 Breath of Peace on switches Peace and the alert on with it; switching it off switches every option
-off, the invasion too. Every mode is off at each boot.
+off, the invasion too. The invasion and the alert exclude each other: each one's entry switches the
+other off as it switches itself on. Every mode is off at each boot.
 
 **A mode change ends the alert.** Every switch of New Dawn, its war, Breath of Peace, its alert system
 or the invasion calls `mod-haven-city-mode-changed!` (`haven-city-breath-of-peace-menu.gc`), which
@@ -834,7 +849,24 @@ equal to it, so a bare `haven-city-new-dawn` came last or first by chance (Lisp 
 | Mode | Enabled switches on | Its options |
 |---|---|---|
 | New Dawn | Jak 2's world, its warps and time gates | War between KG and FF, Warp to Haven City (Jak 2), Time of day (Jak 2) |
-| Breath of Peace | Jak 2's blue Hellcats and guard bikes (3 of each, 5 from alert level 3), the busier streets, Peace and the alert | Peace in Haven City, Jak 2 Alert System, Praxis Invasion, Select conflict zones |
+| Breath of Peace | Jak 2's blue Hellcats and guard bikes (3 of each, 5 from alert level 3), the busier streets, Peace and the alert | Peace in Haven City, Jak 2 Alert System, Praxis Invasion, Select conflict zones, Music |
+
+**Music.** Breath of Peace's Music page keeps two picks, `#f` for the game's own:
+`*mod-haven-city-breath-of-peace-city-music*` (`'j2city1`, Jak 2's Haven City, in place of Jak 3's
+`city1` out of a fight and out of a mission: `mod-haven-city-breath-of-peace-city-music`, on the
+faction manager's key `'cty-faction-music`) and `*mod-haven-city-breath-of-peace-fight-music*`
+(`fight1`, `portattk`, `'pkidang4`, `'j2fortre`), which the alert's music and the invasion's
+(`pki-fight-music`) take in Jak 3's city. Jak 2's tracks are the level port's copies.
+
+**Saves made in Jak 2's world.** Every mode is off at boot, so a save whose continue point is in
+Jak 2's world would start where no level loads: `load-game` (`jak2-haven-city-world.gc`) switches
+New Dawn on (Breath of Peace off) when the save's continue is in `*havenj2-levels*`, before the
+game starts there. `save-game` writes `HJ2S` in word 4 of the save's preview data, registered
+with master-dev's `mods-saves.gc` (`mods-save-mark-register`): another game of the same modding
+base, without New Dawn, greys that slot out on its load screen, writes "Mod not installed" under
+it and refuses to load it. The plain OpenGOAL game doesn't read the mark. Test `save-mark`.
+
+![A New Dawn save greyed out where its mark is unknown (test `save-mark`)](../../img/mod/save-mod-not-installed.jpg)
 
 **Peace and the invasion together.** Peace keeps the Freedom League and the citizens out of each
 other's way in the whole city; the invasion puts the conflict zones at war all the same, so with both

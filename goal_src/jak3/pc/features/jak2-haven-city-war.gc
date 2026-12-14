@@ -646,8 +646,8 @@ nothing."
 otherwise hates every process with the guard mask, red guards included): a jetpack guard of the
 other side 0.9 (the jetpack guards fight each other in the air first: at 0.5, as the guards on foot,
 they aimed at another jetpack guard in 1 sample in 25, measured over 90 s of war), a guard of the
-other side 0.5, one of its own side -1 (never); Jak 0.3 for a Krimzon Guard, -1 for a Freedom League
-one; Krimzon Guard robots 0.5 for a Freedom League one; anything else -1. No side effects."
+other side 0.5, one of its own side -1 (never); Jak 0.6 for a Krimzon Guard (more than a guard on
+foot), -1 for a Freedom League one; Krimzon Guard robots 0.5 for a Freedom League one; anything else -1. No side effects."
   (let ((mine (hj2-war-guard-side this))
         (theirs (hj2-war-guard-side other))
         )
@@ -655,7 +655,7 @@ one; Krimzon Guard robots 0.5 for a Freedom League one; anything else -1. No sid
       ((and (>= theirs 0) (= theirs mine)) -1.0)
       ((and (>= theirs 0) (hj2-war-hover? other)) 0.9)
       ((>= theirs 0) 0.5)
-      ((= (-> other type) target) (if (= mine HJ2_SIDE_KG) 0.3 -1.0))
+      ((= (-> other type) target) (if (= mine HJ2_SIDE_KG) 0.6 -1.0))
       ((logtest? (process-mask kg-robot) (-> other mask)) (if (= mine HJ2_SIDE_FF) 0.5 -1.0))
       (else -1.0)
       )

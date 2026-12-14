@@ -753,8 +753,9 @@ alternates the sides (pki-wake-ok?). Returns nothing."
 every process with the guard mask, red guards included): a jetpack guard of the other side 0.9
 (the jetpack guards fight each other in the air first: at 0.5 they aimed at one in 1 sample in 25,
 the mod Haven City: New Dawn's measure), a guard of the other side 0.5, one of its own side -1
-(never); Jak 0.3 for a red jetpack guard, -1 for a blue one; a Krimzon Guard robot (a stock flying
-turret near a zone) 0.5 for a blue one; anything else -1. No side effects."
+(never); Jak 0.6 for a red jetpack guard (more than a guard on foot), -1 for a blue one; a Krimzon
+Guard robot (a stock flying turret near a zone) 0.5 for a blue one; anything else -1. No side
+effects."
   (let ((mine (pki-guard-side this))
         (theirs (pki-guard-side other))
         )
@@ -762,7 +763,7 @@ turret near a zone) 0.5 for a blue one; anything else -1. No side effects."
       ((and (>= theirs 0) (= theirs mine)) -1.0)
       ((and (>= theirs 0) (pki-hover? other)) 0.9)
       ((>= theirs 0) 0.5)
-      ((= (-> other type) target) (if (= mine PKI_SIDE_KG) 0.3 -1.0))
+      ((= (-> other type) target) (if (= mine PKI_SIDE_KG) 0.6 -1.0))
       ((logtest? (process-mask kg-robot) (-> other mask)) (if (= mine PKI_SIDE_FF) 0.5 -1.0))
       (else -1.0)
       )
@@ -1062,8 +1063,18 @@ effects."
   )
 
 (defun pki-fight-music ((stock symbol))
-  "Called by cty-faction.gc as a fight near Jak starts its music (stock: Jak 3's fight1): during the
+  "Called by cty-faction.gc as a fight near Jak starts its music (stock: Jak 3's fight1): the fights'
+music picked in Breath of Peace's Music page while the mode is on in Jak 3's city; else during the
 invasion, Jak 2's music of the fight against Baron Praxis ('pkidang4: Jak 2's DANGER4.MUS, which
-game.gp copies from custom_assets/jak3/music), else stock. No side effects."
-  (if (pki-on?) 'pkidang4 stock)
+game.gp copies from custom_assets/jak3/music); else stock. No side effects."
+  (cond
+    ((and *mod-haven-city-breath-of-peace-enabled*
+          *mod-haven-city-breath-of-peace-fight-music*
+          (mod-haven-city-breath-of-peace-city?)
+          )
+     *mod-haven-city-breath-of-peace-fight-music*
+     )
+    ((pki-on?) 'pkidang4)
+    (else stock)
+    )
   )

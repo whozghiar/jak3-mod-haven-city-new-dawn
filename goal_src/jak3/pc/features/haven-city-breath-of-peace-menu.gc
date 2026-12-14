@@ -6,7 +6,7 @@
 ;;
 ;; Haven City: Breath of Peace -- GAME-resident half of the mode: its Mods-menu entry
 ;; ([L3 + SELECT] > Mods > Breath of Peace: Enabled, Peace in Haven City, Jak 2 Alert System, Praxis
-;; Invasion, Select conflict zones) and the data the city code points the game at. This mode was its
+;; Invasion, Select conflict zones, Music) and the data the city code points the game at. This mode was its
 ;; own mod; it is now part of Haven City: New Dawn, one of its two modes with Jak 2's world (one at a
 ;; time: switching it on switches Jak 2's world off). The Praxis invasion (praxis-kg-invasion.gc),
 ;; once a third mode, is one of its options.
@@ -46,6 +46,15 @@
 ;; Busier streets: more citizens (a larger share of them fat citizens) and more guards wherever the
 ;; city already has some. On while the mode is.
 (define *mod-haven-city-breath-of-peace-crowds* #f)
+
+;; The music the mode plays in Jak 3's city, picked in its Music page (#f: the game's own). The city's
+;; out of a fight: 'j2city1, Jak 2's Haven City (J2CITY1.MUS, which the level port copies from the
+;; Jak 2 disc), in place of Jak 3's city1. The fights': during the alert (Jak 3's fight1 by default)
+;; and the Praxis invasion's fights (Jak 2's fight against Baron Praxis, 'pkidang4, by default).
+;; Applied by haven-city-breath-of-peace.gc while the mode is on (mod-haven-city-breath-of-peace-music)
+;; and by the invasion's hook (pki-fight-music).
+(define *mod-haven-city-breath-of-peace-city-music* (the-as symbol #f))
+(define *mod-haven-city-breath-of-peace-fight-music* (the-as symbol #f))
 
 ;; ------------------------------------------------------------------------------------------------
 ;; State shared with vanilla files (written by haven-city-breath-of-peace.gc)
@@ -155,6 +164,22 @@ praxis-kg-invasion.gc): checked while the zone is one, a confirm makes it one or
         )
   )
 
+(defmacro mod-haven-city-breath-of-peace-music-flag (label place music)
+  "A Mods menu choice of a music (music: its symbol, #f for the game's own) for place, the global
+holding the city's or the fights' music: checked while place holds it, a confirm puts it there (not
+while the mode is off)."
+  `(new 'static 'popup-menu-flag :label ,label
+        :entry-disabled? (lambda () (not *mod-haven-city-breath-of-peace-enabled*))
+        :is-toggled? (lambda () (= ,place ,music))
+        :on-confirm (lambda ()
+                      (if *mod-haven-city-breath-of-peace-enabled*
+                          (set! ,place ,music)
+                          )
+                      (none)
+                      )
+        )
+  )
+
 (define *mod-haven-city-breath-of-peace-menu*
   (new 'static 'popup-menu-submenu :label "Breath of Peace"
     :entries (new 'static 'boxed-array :type popup-menu-entry
@@ -179,22 +204,26 @@ praxis-kg-invasion.gc): checked while the zone is one, a confirm makes it one or
                              )
                          (none))
            )
+      ;; Jak 2's alert and the Praxis invasion exclude each other (the war needs the Freedom League's
+      ;; guards on the Krimzon Guard, not on Jak): switching the alert on switches the invasion off
       (new 'static 'popup-menu-flag :label "Jak 2 Alert System"
            :entry-disabled? (lambda () (not *mod-haven-city-breath-of-peace-enabled*))
            :is-toggled? (lambda () *mod-haven-city-breath-of-peace-alert*)
            :on-confirm (lambda ()
                          (when *mod-haven-city-breath-of-peace-enabled*
                            (set! *mod-haven-city-breath-of-peace-alert* (not *mod-haven-city-breath-of-peace-alert*))
+                           (if (and *mod-haven-city-breath-of-peace-alert* *mod-praxis-kg-invasion*)
+                               (mod-praxis-kg-invasion-set #f)
+                               )
                            ;; the other alert system takes over from level 0
                            (mod-haven-city-mode-changed!)
                            )
                          (none))
            )
       ;; the Praxis invasion: Jak 2's Krimzon Guard, on foot, with jetpacks and in red Hellcats and
-      ;; guard bikes, fights the Freedom League in the conflict zones (praxis-kg-invasion.gc; switching
-      ;; it rebuilds Jak 3's city, if loaded, so that its units take their sides). Switching it on
-      ;; switches Jak 2's alert off (the war needs the guards on the Krimzon Guard, not on Jak); the
-      ;; alert can be switched back on afterwards.
+      ;; guard bikes, fights the Freedom League in the conflict zones, and Jak (praxis-kg-invasion.gc;
+      ;; switching it rebuilds Jak 3's city, if loaded, so that its units take their sides). Switching
+      ;; it on switches Jak 2's alert off, and the alert on switches it off: one of the two at a time.
       (new 'static 'popup-menu-flag :label "Praxis Invasion"
            :entry-disabled? (lambda () (not *mod-haven-city-breath-of-peace-enabled*))
            :is-toggled? (lambda () *mod-praxis-kg-invasion*)
@@ -227,6 +256,19 @@ praxis-kg-invasion.gc): checked while the zone is one, a confirm makes it one or
           (mod-haven-city-breath-of-peace-zone-flag "Slums C" 6)
           (mod-haven-city-breath-of-peace-zone-flag "Genc" 7)
           (mod-haven-city-breath-of-peace-zone-flag "Metal Head city" 8)
+          )
+        )
+      ;; the city's music out of a fight, and the fights' (the alert's and the invasion's)
+      (new 'static 'popup-menu-submenu :label "Music"
+        :entry-disabled? (lambda () (not *mod-haven-city-breath-of-peace-enabled*))
+        :entries (new 'static 'boxed-array :type popup-menu-entry
+          (mod-haven-city-breath-of-peace-music-flag "City: Jak 3's (default)" *mod-haven-city-breath-of-peace-city-music* #f)
+          (mod-haven-city-breath-of-peace-music-flag "City: Jak 2's Haven City" *mod-haven-city-breath-of-peace-city-music* 'j2city1)
+          (mod-haven-city-breath-of-peace-music-flag "Fights: default" *mod-haven-city-breath-of-peace-fight-music* #f)
+          (mod-haven-city-breath-of-peace-music-flag "Fights: Jak 3's city fight" *mod-haven-city-breath-of-peace-fight-music* 'fight1)
+          (mod-haven-city-breath-of-peace-music-flag "Fights: Jak 3's port attack" *mod-haven-city-breath-of-peace-fight-music* 'portattk)
+          (mod-haven-city-breath-of-peace-music-flag "Fights: Jak 2's fight against Praxis" *mod-haven-city-breath-of-peace-fight-music* 'pkidang4)
+          (mod-haven-city-breath-of-peace-music-flag "Fights: Jak 2's fortress" *mod-haven-city-breath-of-peace-fight-music* 'j2fortre)
           )
         )
       )

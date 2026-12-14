@@ -2985,8 +2985,34 @@ and the Jak 2 banks of the level Jak is in (hj2-update-extra-sound-bank)."
 
 ;; A game saved in this mod's levels is marked in the preview data of its save (a word of its header
 ;; Jak 3 leaves unused: info-int32 4, blind-data 4 of the slot info), and the save screen names Jak
-;; 2's world on its slot. Both are Jak 3's own methods, wrapped: the original runs first.
+;; 2's world on its slot. Both are Jak 3's own methods, wrapped: the original runs first. The mark is
+;; registered with master-dev's mods-saves.gc: a game without this mod greys such a save out on its
+;; load screen and won't load it (its continue point is in this mod's levels). Loading one here
+;; switches the mod on (load-game, below), off at every boot.
 (defconstant HJ2_SAVE_MARK #x484a3253) ;; "HJ2S"
+
+(mods-save-mark-register HJ2_SAVE_MARK)
+
+(define *hj2-load-game* (method-of-type game-info load-game))
+
+(defmethod load-game ((this game-info) (save game-save))
+  "Jak 3's load-game (game-save.gc), then, for a game saved in this mod's levels (its continue point
+in *havenj2-levels*, mark or not), the mod switched on as its Mods menu switch does (Breath of Peace
+off): Jak 2's world needs it, and the mod is off at every boot. The game starts at that continue
+point right after (game-info.gc's initialize!). Returns save."
+  (let ((result ((the-as (function game-info game-save game-save) *hj2-load-game*) this save)))
+    (when (and (not *mod-jak2-haven-city-enabled*)
+               (-> this current-continue)
+               (member (-> this current-continue level) *havenj2-levels*)
+               )
+      (if *mod-haven-city-breath-of-peace-enabled*
+          (mod-haven-city-breath-of-peace-set-enabled #f)
+          )
+      (mod-jak2-haven-city-set-enabled #t)
+      )
+    result
+    )
+  )
 
 (define *hj2-save-game* (method-of-type game-info save-game))
 
@@ -3009,7 +3035,7 @@ continue is one of theirs)."
 
 (defmethod draw-option ((this menu-memcard-slot-option) (arg0 progress) (arg1 font-context) (arg2 int) (arg3 symbol))
   "Jak 3's save slot (progress-draw.gc), then for a game saved in this mod's levels, Jak 2's world
-named under the slot's title."
+named under the slot's title (not on a slot greyed out, where mods-saves.gc writes its own line)."
   ((the-as (function menu-memcard-slot-option progress font-context int symbol none) *hj2-memcard-slot-draw*)
    this
    arg0
@@ -3024,6 +3050,7 @@ named under the slot's title."
                (= (-> info inited) 1)
                (= (-> info file arg2 present) 1)
                (= (-> (the-as (pointer int32) (-> info file arg2 blind-data)) 4) HJ2_SAVE_MARK)
+               (mods-save-slot-loadable? arg2)
                )
       ;; the slot's row, like Jak 3's draw-option computes it
       (progress-method-33 arg0 (-> *progress-work* body))

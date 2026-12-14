@@ -28,6 +28,8 @@
 (define-extern *mod-haven-city-breath-of-peace-hellcats* symbol)
 (define-extern *mod-haven-city-breath-of-peace-crowds* symbol)
 (define-extern *mod-haven-city-breath-of-peace-enabled* symbol)
+(define-extern *mod-haven-city-breath-of-peace-city-music* symbol)
+(define-extern *mod-haven-city-breath-of-peace-fight-music* symbol)
 (define-extern *mod-haven-city-mode-serial* int)
 (define-extern *mod-haven-city-breath-of-peace-peace-active* symbol)
 (define-extern *mod-haven-city-breath-of-peace-peace-alias* pair)
@@ -589,7 +591,10 @@
         (set! (-> *game-info* wanted-flash) #t)
         ;; Jak 2 switched city music to its battle mode; Jak 3's city battle track is fight1. Written
         ;; every frame on the faction manager's own key, after it ran, so it never flips back mid-alert.
-        (persist-with-delay *setting-control* 'cty-faction-music (seconds 0.5) 'music 'fight1 0.0 0)
+        ;; The fights' music of the mode's Music page, if one is picked.
+        (persist-with-delay *setting-control* 'cty-faction-music (seconds 0.5) 'music
+                            (if *mod-haven-city-breath-of-peace-fight-music* *mod-haven-city-breath-of-peace-fight-music* 'fight1)
+                            0.0 0)
         (cond
           ((logtest? (-> this alert-state flags) (squad-alert-flag alert-ending))
            ;; Jak 2: no new guards while the alert ends; the hunters that lost the target stand down,
@@ -1862,6 +1867,28 @@ this frame). Returns nothing."
 ;; Entry point
 ;; ================================================================================================
 
+(defun mod-haven-city-breath-of-peace-city-music ()
+  "The city's music of the mode's Music page (*mod-haven-city-breath-of-peace-city-music*, #f: Jak
+3's city1), while the mode is on and no mission drives the city: written on the faction manager's
+own music key, which its fights and the alert overwrite, and only while the city's own music (city1)
+or the picked one plays, so a fight's or a mission's music keeps playing. It lasts half a second
+after the last frame that wrote it: the mode switched off or the default picked again, city1 comes
+back. Returns nothing."
+  (let ((pick *mod-haven-city-breath-of-peace-city-music*))
+    (when (and pick
+               *mod-haven-city-breath-of-peace-enabled*
+               (not (mod-haven-city-breath-of-peace-mission-active?))
+               )
+      (let ((now (-> *setting-control* user-current music)))
+        (if (or (= now 'city1) (= now pick))
+            (persist-with-delay *setting-control* 'cty-faction-music (seconds 0.5) 'music pick 0.0 0)
+            )
+        )
+      )
+    )
+  (none)
+  )
+
 (defun mod-haven-city-breath-of-peace-update ((this ff-squad-control))
   "Called at the end of ff-squad-control `update` (hook in ff-squad-control.gc), once per frame while
    the city traffic runs, after every stock write of the frame and before the traffic manager spawns:
@@ -1871,5 +1898,6 @@ this frame). Returns nothing."
   (mod-haven-city-breath-of-peace-crowds-update this)
   (mod-haven-city-breath-of-peace-peace-update)
   (mod-haven-city-breath-of-peace-hellcat-update this)
+  (mod-haven-city-breath-of-peace-city-music)
   (none)
   )
