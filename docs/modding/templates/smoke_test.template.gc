@@ -68,7 +68,10 @@ later: wait before changing the scene). The runner copies it to out/smoke/<test>
   (process-mask-clear! (-> self mask) pause menu progress)
   (set! (-> self clock) (-> *display* real-clock))
   (format 0 "SMOKE start scenario ~D~%" SMOKE_SCENARIO)
-  ;; a debug boot loads save slot 1: wait for Jak, then for the level around him
+  ;; no boot loads a save: a debug boot starts with no story progress. Wait for Jak, then for the
+  ;; level around him. A scenario that needs the story's progress loads save slot 1 next, with the
+  ;; call of the game's debug menu "Load Game" entry (engine/debug/default-menu.gc), and waits for
+  ;; the load's process to end
   (let ((t0 (current-time)))
     (until (and *target* (time-elapsed? t0 (seconds 8)))
       (suspend)

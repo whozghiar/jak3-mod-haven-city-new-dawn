@@ -1,0 +1,158 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+;; name: mods-saves.gc
+;; name in dgo: mods-saves
+;; dgos: GAME
+
+#|
+
+  Saves a mod makes in its own levels, and how another install tells them.
+
+  A save's preview data (game-save info-int32, the slot's blind-data in the memory card info) has one
+  word Jak 3 leaves unused: word 4. A mod whose saves need it (their continue point is in its own
+  levels) writes its mark there in its own save-game wrapper, and registers the mark here when its
+  file loads (mods-save-mark-register). The load screen then greys out a slot whose mark this game
+  doesn't know, writes "Mod not installed" on it and refuses to load it: its continue point is not
+  in this game.
+
+  Every save of this game clears the word first (save-game, below), so no leftover value greys a save
+  out; a mod's own wrapper, loaded after this file, then writes its mark.
+
+  The vanilla OpenGOAL game doesn't read the word: there a marked save shows and loads as any other.
+
+|#
+
+;; the marks the mods of this game registered (0: a free place)
+(define *mods-save-marks* (new 'static 'array int32 8 0 0 0 0 0 0 0 0))
+
+(defun mods-save-mark-register ((mark int))
+  "Register mark, the word a mod writes in word 4 of its saves' preview data, as one this game can
+load. Called once by the mod's file. Does nothing for 0 or a mark already registered; past 8 marks,
+prints an error. Returns nothing."
+  (when (nonzero? mark)
+    (let ((free -1)
+          (found #f)
+          )
+      (dotimes (i 8)
+        (cond
+          ((= (-> *mods-save-marks* i) mark)
+           (set! found #t)
+           )
+          ((and (< free 0) (zero? (-> *mods-save-marks* i)))
+           (set! free i)
+           )
+          )
+        )
+      (cond
+        (found
+          )
+        ((>= free 0)
+         (set! (-> *mods-save-marks* free) mark)
+         )
+        (else
+          (format 0 "ERROR: mods-save-mark-register: no room for mark #x~X~%" mark)
+          )
+        )
+      )
+    )
+  (none)
+  )
+
+(defun mods-save-mark-known? ((mark int))
+  "#t for a mark this game can load: 0 (a save made without a mod's mark) or a registered one. No
+side effects."
+  (or (zero? mark)
+      (let ((known #f))
+        (dotimes (i 8)
+          (if (= (-> *mods-save-marks* i) mark)
+              (set! known #t)
+              )
+          )
+        known
+        )
+      )
+  )
+
+(defun mods-save-slot-loadable? ((slot int))
+  "#t unless the memory card slot slot (0-3) holds a save whose mark this game doesn't know, as the
+card was last read (*progress-save-info*). An empty slot, or a card not read yet, is #t. No side
+effects."
+  (let ((info *progress-save-info*))
+    (or (not info)
+        (!= (-> info formatted) 1)
+        (!= (-> info inited) 1)
+        (!= (-> info file slot present) 1)
+        (mods-save-mark-known? (-> (the-as (pointer int32) (-> info file slot blind-data)) 4))
+        )
+    )
+  )
+
+(define *mods-saves-save-game* (method-of-type game-info save-game))
+
+(defmethod save-game ((this game-info) (save game-save) (name string))
+  "Jak 3's save-game (game-save.gc), then word 4 of the save's preview data cleared: a mod's own
+wrapper, loaded after this file, writes its mark there. Returns save."
+  (let ((result ((the-as (function game-info game-save string game-save) *mods-saves-save-game*) this save name)))
+    (set! (-> save info-int32 4) 0)
+    result
+    )
+  )
+
+(define *mods-saves-slot-respond* (method-of-type menu-memcard-slot-option respond-progress))
+
+(defmethod respond-progress ((this menu-memcard-slot-option) (arg0 progress) (arg1 symbol))
+  "Jak 3's save slot (progress.gc), except on the load screen a confirm on a slot this game can't
+load (mods-save-slot-loadable?): a low beep, the confirm cleared, nothing loads. Returns what Jak 3's
+returns."
+  (when (and (= (-> arg0 current) 'select-load)
+             (loaded? *bigmap*)
+             (cpad-pressed? 0 confirm)
+             (not (mods-save-slot-loadable? (-> arg0 option-index)))
+             )
+    (logclear! (-> *cpad-list* cpads 0 button0-abs 0) (pad-buttons confirm))
+    (logclear! (-> *cpad-list* cpads 0 button0-rel 0) (pad-buttons confirm))
+    (sound-play "generic-beep" :pitch -0.6)
+    )
+  ((the-as (function menu-memcard-slot-option progress symbol int) *mods-saves-slot-respond*) this arg0 arg1)
+  )
+
+(define *mods-saves-slot-draw* (method-of-type menu-memcard-slot-option draw-option))
+
+(defmethod draw-option ((this menu-memcard-slot-option) (arg0 progress) (arg1 font-context) (arg2 int) (arg3 symbol))
+  "Jak 3's save slot (progress-draw-pc.gc); on the load screen a slot this game can't load
+(mods-save-slot-loadable?) has its title drawn grey, and \"Mod not installed\" under it."
+  (let ((locked (and (= (-> arg0 current) 'select-load) (loaded? *bigmap*) (not (mods-save-slot-loadable? arg2))))
+        (color (-> arg1 color))
+        )
+    (if locked
+        (set! (-> arg1 color) (font-color menu-parent))
+        )
+    ((the-as (function menu-memcard-slot-option progress font-context int symbol none) *mods-saves-slot-draw*)
+     this
+     arg0
+     arg1
+     arg2
+     arg3
+     )
+    (set! (-> arg1 color) color)
+    (when locked
+      ;; the slot's row, as Jak 3's draw-option computes it
+      (progress-method-33 arg0 (-> *progress-work* body))
+      (let* ((box (get-scissor-stack-top arg0))
+             (row (* (- (-> box w) (-> box y)) 0.25))
+             (top (+ (-> box y) (* row (the float arg2))))
+             )
+        (set-scale! arg1 0.45)
+        (set! (-> arg1 flags) (font-flags kerning large))
+        (set! (-> arg1 color) (font-color menu-parent))
+        (set! (-> arg1 origin x) (+ 10.0 (-> box x)))
+        (set! (-> arg1 origin y) (+ top (* 0.5 row) 10.0))
+        (print-game-text "Mod not installed" arg1 #f 44 (bucket-id hud-draw-hud-alpha))
+        (set! (-> arg1 color) color)
+        )
+      (progress-method-34 arg0)
+      )
+    )
+  (none)
+  )

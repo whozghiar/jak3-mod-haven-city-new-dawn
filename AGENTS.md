@@ -45,9 +45,11 @@ only when its description matches the task.
 - **Register every new `.gc` file:** its `.o` in a `goal_src/jak[1-3]/dgos/*.gd` list, after the
   files it depends on; Jak 1 also lists it in `game.gp` (the wiki's "Registering a new source
   file").
-- **Saves and settings persist across boots.** A cold boot restores save slot 1
-  (`%APPDATA%/OpenGOAL/jak[x]/saves/`), and toggled cheats and settings stay in
-  `%APPDATA%/OpenGOAL/jak[x]/settings/pc-settings.gc`. Account for both when testing.
+- **Saves and settings persist across boots; no boot loads a save.** A debug boot starts with no
+  story progress, a retail boot on the title screen. A test that needs the story's progress loads
+  save slot 1 itself (`%APPDATA%/OpenGOAL/jak[x]/saves/`, the `smoke-tests` skill). Toggled cheats
+  and settings stay in `%APPDATA%/OpenGOAL/jak[x]/settings/pc-settings.gc`. Account for both when
+  testing.
 
 ## 4. Golden rules for mods
 

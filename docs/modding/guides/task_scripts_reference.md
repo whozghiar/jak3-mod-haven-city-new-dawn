@@ -76,7 +76,7 @@ In OpenGOAL, developer commands are unified under [Taskfile](https://taskfile.de
 | Command | When to use? | Why? | What it does under the hood |
 | :--- | :--- | :--- | :--- |
 | `task extract` | After installing an ISO or changing decompiler config / injected assets. | Extracts 3D models, textures, animations, and level collision from `./iso_data` into `./decompiler_out`. | Runs `decompiler.exe` with `levels_extract: true`. |
-| `task boot-game` | Cold launch testing of your mod. | Launches the game natively in debug mode (`-debug`), loading save slot 1. | Runs `gk.exe -v --game jak[x] -- -boot -fakeiso -debug`. |
+| `task boot-game` | Cold launch testing of your mod. | Launches the game natively in debug mode (`-debug`), with no save loaded. | Runs `gk.exe -v --game jak[x] -- -boot -fakeiso -debug`. |
 | `task boot-game-retail` | Mandatory testing of in-game Mods menu (`mods-menu.gc`). | Reproduces retail boot (`-boot -fakeiso` without debug segment), proving the mod works for players. | Runs `gk.exe` without `-debug`. |
 | `task run-game` | Launching runtime in listening mode for the REPL. | Keeps the game window waiting for REPL connection. | Runs `gk.exe -- -fakeiso -debug`. |
 

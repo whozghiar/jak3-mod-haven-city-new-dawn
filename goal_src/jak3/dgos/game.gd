@@ -401,6 +401,7 @@
   "progress-draw.o"
   "progress-draw-pc.o" ;; added
   "progress-generic-draw-pc.o" ;; added
+  "mods-saves.o" ;; added -- saves a mod marks, greyed out on the load screen where the mod is not installed (see pc/features/mods-saves.gc)
   "ocean.o"
   "ocean-vu0.o"
   "ocean-texture.o"

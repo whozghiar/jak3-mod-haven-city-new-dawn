@@ -142,6 +142,12 @@ itself when the task matches:
    art group listed in a stock level's `.gd` must be pre-marked in `game.gp`. The exact lines
    are in the Lisp wiki,
    [Registering a new source file](../../../.agents/skills/goal-lisp/wiki/common.md#registering-a-new-source-file).
+4. **Mark the saves made in your own levels (Jak 3).** Every mod and the vanilla game share one
+   save folder, and a save whose continue point is in your levels can't load where your mod isn't
+   installed. Write your mark in the save's preview data and register it
+   (`goal_src/jak3/pc/features/mods-saves.gc`): the load screen of any other mod built on this base
+   greys such a save out, writes "Mod not installed" on it and refuses to load it. The vanilla game
+   still shows it as any other. How: the Lisp wiki, jak3, "Saves marked by a mod".
 
 ## 4. Iterate
 
@@ -160,9 +166,9 @@ task repl         # terminal 2: then (mi) after each edit to hot-reload
 | `task build-release-game` | After a change to `game/`, `goalc/` or `common/` C++. |
 | `task build-release-decomp`, then `task extract` | After a change to `decompiler/` or `decompiler/config/`. |
 
-Two traps when testing: a cold boot loads save slot 1, and toggled cheats and settings persist
-in `%APPDATA%/OpenGOAL/<game>/settings/pc-settings.gc`. Both are shared by every mod you switch
-to.
+Two traps when testing: a cold boot loads no save (a debug boot starts with no story progress;
+load yours with Load Game in the START menu), and toggled cheats and settings persist in
+`%APPDATA%/OpenGOAL/<game>/settings/pc-settings.gc`, shared by every mod you switch to.
 
 After each big feature, smoke test it in game: a scenario file drives the game and prints its
 results (`scripts/modding/smoke_test.py`, scenario template

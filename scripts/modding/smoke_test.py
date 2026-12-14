@@ -8,8 +8,8 @@ scenario reports, collect its log, screenshots and crash report.
 install copies the scenario to goal_src/<game>/pc/features/smoke-test.gc (with its
 SMOKE_SCENARIO constant set) and lists it last in GAME (dgos/game.gd, plus game.gp in Jak 1):
 compile with `task compile-check` afterwards. remove undoes both; never commit them.
-run starts out/build/Release/bin/gk with -boot -fakeiso (-debug unless --retail: a debug boot
-loads save slot 1), prints the lines that start with SMOKE, stops at "SMOKE DONE" or the timeout,
+run starts out/build/Release/bin/gk with -boot -fakeiso (-debug unless --retail; no boot loads
+a save), prints the lines that start with SMOKE, stops at "SMOKE DONE" or the timeout,
 and writes everything to out/smoke/<name>/. Exit code 0: DONE seen and no "SMOKE FAIL" line.
 Run it only when the user authorized launching the game (AGENTS.md).
 The template scenario: docs/modding/templates/smoke_test.template.gc.
