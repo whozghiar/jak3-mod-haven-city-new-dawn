@@ -912,7 +912,7 @@ request keeps its type. No side effects."
 ;; types). The districts' nav meshes take 128 users for these crowds (hj2-nav-max-users).
 (defconstant HJ2_WAR_GUARDS 20)
 (defconstant HJ2_WAR_JETPACKS 4) ;; two of each side (*hj2-war-look-share*); 3 kept one side at one
-(defconstant HJ2_WAR_WALKERS 4)
+(defconstant HJ2_WAR_WALKERS 1) ;; a few citizens fleeing a war zone: 3 at most (4 of each was too many)
 (defconstant HJ2_WAR_VEHICLES 3)
 
 (defun hj2-war-cell-dist ((kind int) (stock float))

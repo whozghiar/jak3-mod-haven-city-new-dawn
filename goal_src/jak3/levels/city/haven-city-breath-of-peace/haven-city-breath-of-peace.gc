@@ -361,12 +361,30 @@
     )
   )
 
-(defun mod-haven-city-breath-of-peace-alert-notify ((this ff-squad-control) (hunt symbol))
+;; How close to the target a hunter must be to stay on him while the alert ends (Jak 2's guards chased
+;; Jak until they lost him): a guard on foot, and a Hellcat or guard bike (its ground-target range).
+(defconstant MOD_HAVEN_CITY_BREATH_OF_PEACE_GUARD_CONTACT (meters 60))
+(defconstant MOD_HAVEN_CITY_BREATH_OF_PEACE_SHIP_CONTACT (meters 100))
+
+(defun mod-haven-city-breath-of-peace-in-contact? ((p process-drawable) (tpos vector) (range float))
+  "#t if p (a guard or a guard vehicle, alive) is within range of tpos, the alert's target position:
+   still in contact with him. No side effects."
+  (and (nonzero? (-> p root))
+       (-> p root)
+       (< (vector-vector-distance (-> p root trans) tpos) range)
+       )
+  )
+
+(defun mod-haven-city-breath-of-peace-alert-notify ((this ff-squad-control) (hunt symbol) (keep symbol))
   "Jak 2 send-alert-events. hunt = #t: every guard turns on the target (the same hatred switch Jak 3
    uses when a guard is attacked, 'member-attacked) and every Hellcat and guard bike gets
-   'alert-begin. hunt = #f: guards drop that hatred and their pursuit, the ships get 'alert-end.
-   War-mode guards and the invasion's Krimzon Guards are skipped."
-  (let ((tgt (get-target-focus this)))
+   'alert-begin. hunt = #f: guards drop that hatred and their pursuit, the ships get 'alert-end;
+   with keep #t, those still in contact with the target (mod-haven-city-breath-of-peace-in-contact?)
+   are left hunting, as Jak 2's guards chased Jak through an alert's end until they lost him.
+   War-mode guards and the invasion's Krimzon Guards are skipped. Returns nothing."
+  (let* ((tgt (get-target-focus this))
+         (tpos (if tgt (get-trans tgt 0)))
+         )
     (let ((trk (-> this traffic tracker1)))
       (dotimes (i (the-as int (-> trk active-object-count)))
         (when (= (-> trk active-object-type-list i) (traffic-type guard-a))
@@ -376,6 +394,9 @@
                 (hunt
                   (send-event g 'member-attacked)
                   )
+                ((and keep tpos (mod-haven-city-breath-of-peace-in-contact? g tpos MOD_HAVEN_CITY_BREATH_OF_PEACE_GUARD_CONTACT))
+                 ;; still on Jak: keeps its hatred and its pursuit
+                 )
                 (else
                   (if (-> g attacker-info)
                       (set! (-> g attacker-info hatred-map-callback) #f)
@@ -393,8 +414,12 @@
         (when (or (= (-> trk active-object-type-list i) (traffic-type guard-car))
                   (= (-> trk active-object-type-list i) (traffic-type guard-bike))
                   )
-          (let ((v (handle->process (-> trk active-object-list i))))
-            (if v
+          (let ((v (the-as process-drawable (handle->process (-> trk active-object-list i)))))
+            (if (and v
+                     (or hunt
+                         (not (and keep tpos (mod-haven-city-breath-of-peace-in-contact? v tpos MOD_HAVEN_CITY_BREATH_OF_PEACE_SHIP_CONTACT)))
+                         )
+                     )
                 (send-event v (if hunt 'alert-begin 'alert-end) tgt)
                 )
             )
@@ -412,7 +437,7 @@
     (set! (-> *game-info* wanted-flash) #f)
     ;; same key and value Jak 3 uses to end its own fight music (cty-faction, ctywide-deactivate)
     (persist-with-delay *setting-control* 'cty-faction-music 0 'music 'city1 0.0 0)
-    (mod-haven-city-breath-of-peace-alert-notify this #f)
+    (mod-haven-city-breath-of-peace-alert-notify this #f #f)
     (logclear!
       (-> this alert-state target-status-array 0 flags)
       (squad-target-flag visible-now visible-recently visible-ever)
@@ -549,15 +574,16 @@
         (persist-with-delay *setting-control* 'cty-faction-music (seconds 0.5) 'music 'fight1 0.0 0)
         (cond
           ((logtest? (-> this alert-state flags) (squad-alert-flag alert-ending))
-           ;; Jak 2: no new guards while the alert ends, and the hunters stand down
+           ;; Jak 2: no new guards while the alert ends; the hunters that lost the target stand down,
+           ;; the ones still on him chase on (the ending lasts until none is left)
            (dotimes (m 3)
              (set! (-> this traffic object-type-info-array (traffic-type guard-a) target-counts m) 0)
              (set! (-> this traffic object-type-info-array (traffic-type guard-car) target-counts m) 0)
              )
-           (mod-haven-city-breath-of-peace-alert-notify this #f)
+           (mod-haven-city-breath-of-peace-alert-notify this #f #t)
            )
           (else
-            (mod-haven-city-breath-of-peace-alert-notify this #t)
+            (mod-haven-city-breath-of-peace-alert-notify this #t #f)
             )
           )
         ;; Jak 2 escalation: every 8 kills since the alert began raise it by one level (not during the

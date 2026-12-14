@@ -405,6 +405,7 @@ graphify-out/*
 /custom_assets/jak3/models/custom_levels/hj2-yakow.glb
 /docs/modding/current_mod/texture_packs/variants/custom_assets/jak3/texture_replacements/_all/backThing01-hj2-hellcat-blue.png
 /docs/modding/current_mod/texture_packs/variants/custom_assets/jak3/texture_replacements/_all/dash01-hj2-hellcat-blue.png
+/docs/modding/current_mod/texture_packs/variants/custom_assets/jak3/texture_replacements/_all/gauge01-hj2-hellcat-blue.png
 /docs/modding/current_mod/texture_packs/variants/custom_assets/jak3/texture_replacements/_all/hood01-hj2-hellcat-blue.png
 /docs/modding/current_mod/texture_packs/variants/custom_assets/jak3/texture_replacements/_all/jetTop01-hj2-hellcat-blue.png
 /docs/modding/current_mod/texture_packs/variants/custom_assets/jak3/texture_replacements/_all/kcbackjet01-hj2-guard-bike-red.png
@@ -430,6 +431,7 @@ graphify-out/*
 /docs/modding/current_mod/texture_packs/variants/custom_assets/jak3/texture_replacements/_all/kgtrns-wing01-hj2-transport-blue.png
 /docs/modding/current_mod/texture_packs/variants/custom_assets/jak3/texture_replacements/_all/stripe03-hj2-hellcat-blue.png
 /docs/modding/current_mod/texture_packs/variants/custom_assets/jak3/texture_replacements/_all/war-armor-weathered-hj2-transport-blue.png
+/docs/modding/current_mod/texture_packs/variants/custom_assets/jak3/texture_replacements/_all/windshield01-hj2-hellcat-blue.png
 /docs/modding/current_mod/texture_packs/variants/custom_assets/jak3/texture_replacements/_all/wing01-hj2-hellcat-blue.png
 /docs/modding/current_mod/texture_packs/variants/custom_assets/jak3/texture_replacements/_all/wing02-hj2-hellcat-blue.png
 /goal_src/jak3/levels/havenj2/havenj2-height-map.gc

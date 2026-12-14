@@ -1644,6 +1644,106 @@ kind."
   )
 
 ;; ----------------------------------------------------------------------------
+;; The Hellcat's model and collision (scenario 21), the alert's hunters (22)
+;; ----------------------------------------------------------------------------
+
+(define *smoke-near-sym* (the-as symbol #f))
+(define *smoke-near-proc* (the-as process #f))
+(define *smoke-near-d* 0.0)
+
+(defun smoke-closest-one ((p process-tree))
+  "iterate-process-tree callback: keep in *smoke-near-proc* the process of type *smoke-near-sym*
+nearest Jak, alive."
+  (when (and (type? p process-drawable)
+             (= (-> (the-as process p) type symbol) *smoke-near-sym*)
+             (nonzero? (-> (the-as process-drawable p) root))
+             (not (focus-test? (the-as process-focusable p) dead inactive))
+             *target*
+             )
+    (let ((d (vector-vector-distance (-> (the-as process-drawable p) root trans) (-> *target* control trans))))
+      (when (or (not *smoke-near-proc*) (< d *smoke-near-d*))
+        (set! *smoke-near-proc* (the-as process p))
+        (set! *smoke-near-d* d)
+        )
+      )
+    )
+  #f
+  )
+
+(defun smoke-closest ((sym symbol))
+  "The process of the type named sym nearest Jak (alive), or #f; its distance in *smoke-near-d*."
+  (set! *smoke-near-sym* sym)
+  (set! *smoke-near-proc* #f)
+  (iterate-process-tree *active-pool* (the-as (function object object) smoke-closest-one) *kernel-context*)
+  *smoke-near-proc*
+  )
+
+(defun smoke-mesh-ok? ((p process-drawable))
+  "#t if p's collide shape has mesh prims and every one found its mesh (find-collision-meshes);
+prints the counts. The prims sit 80 bytes apart after the root, as find-collision-meshes walks them."
+  (let ((n 0)
+        (found 0)
+        )
+    (when (and p (nonzero? (-> p root)) (type? (-> p root) collide-shape))
+      (let* ((cs (the-as collide-shape (-> p root)))
+             (rp (-> cs root-prim))
+             )
+        (dotimes (i (the-as int (-> cs total-prims)))
+          (let ((pr (the-as collide-shape-prim (&+ rp (* i 80)))))
+            (when (= (-> pr prim-core prim-type) 1)
+              (+! n 1)
+              (if (-> (the-as collide-shape-prim-mesh pr) mesh)
+                  (+! found 1)
+                  )
+              )
+            )
+          )
+        )
+      )
+    (format 0 "SMOKE ~A: mesh prims ~D, meshes found ~D~%" (if p (-> p type symbol) #f) n found)
+    (and (> n 0) (= n found))
+    )
+  )
+
+(defbehavior smoke-park-shot process ((tt traffic-type) (sym symbol) (art string) (shot string) (mesh? symbol))
+  "Park a guard vehicle of the traffic type tt in front of Jak (the flying ones of that type called
+back first), check it is drawn with the art group art, and with mesh? #t that it has its collision
+meshes (else they are only printed), and take a picture with the HUD hidden. sym: the vehicle's
+type name."
+  (send-event *traffic-manager* 'deactivate-by-type tt)
+  (smoke-wait 0.5)
+  (smoke-park tt 12.0 0.0)
+  (smoke-wait 0.5)
+  (let ((v (the-as process-drawable (smoke-closest sym))))
+    (format 0 "SMOKE ~A nearest at ~M, art ~S~%" sym *smoke-near-d* (if v (smoke-art-name v) "none"))
+    (smoke-check "the parked Hellcat out" v)
+    (when v
+      (smoke-check "drawn with Jak 2's Hellcat in blue" (string= (smoke-art-name v) art))
+      (if mesh?
+          (smoke-check "its collision meshes found" (smoke-mesh-ok? v))
+          (smoke-mesh-ok? v)
+          )
+      (let ((t0 (-> *display* real-clock frame-counter)))
+        (while (< (- (-> *display* real-clock frame-counter) t0) (seconds 3))
+          (hide-hud-quick #t)
+          (smoke-frame)
+          )
+        )
+      (smoke-shot shot)
+      (smoke-wait 1.0)
+      )
+    )
+  (none)
+  )
+
+(defun smoke-offence ((guard process) (by process))
+  "Raise the city's alert as an offence by by against guard does (citizen-method-210, offence kind 1,
+the call Breath of Peace's hook in guard.gc makes)."
+  ((the-as (function process int process none) (-> guard type method-table 210)) guard 1 by)
+  (none)
+  )
+
+;; ----------------------------------------------------------------------------
 ;; The scenarios
 ;; ----------------------------------------------------------------------------
 
@@ -2426,7 +2526,7 @@ kind."
      (smoke-go #t "hj2-ctyslumb-fort" 25.0)
      (smoke-step "slums, 60 s")
      (smoke-crowd-run 60.0)
-     (smoke-check "citizens out during the war" (> (-> *smoke-crowd* most 2) 3))
+     (smoke-check "a few citizens during the war: 3 at most" (<= (-> *smoke-crowd* most 2) 3))
      (smoke-check "more than one ground vehicle of a type: over 6 at once" (> (-> *smoke-crowd* most 3) 6))
      (smoke-shot "war-crowd-slums")
      (smoke-move-jak "hj2-ctyport-start")
@@ -2435,6 +2535,71 @@ kind."
      (smoke-crowd-run 60.0)
      (smoke-shot "war-crowd-port")
      (mod-jak2-haven-city-set-war #f)
+     )
+    ((21)
+     ;; hellcat-look: Breath of Peace's blue Hellcat parked in Jak 3's port, then New Dawn's in Jak 2's
+     ;; port with the war off (Jak 2's Hellcat in blue, no longer Jak 3's own Hellcat model) with its
+     ;; collision meshes (Jak 3's hellcat-ag's); a picture of each with the HUD hidden
+     ((-> *mod-haven-city-breath-of-peace-menu* entries 0 on-confirm))
+     (smoke-invulnerable #t)
+     (smoke-step "ctyport-start")
+     (start 'play (get-continue-by-name *game-info* "ctyport-start"))
+     (smoke-wait 25.0)
+     (smoke-park-shot (traffic-type guard-car) 'mod-haven-city-breath-of-peace-hellcat "bop-hellcat-blue" "bop-hellcat-blue" #f)
+     (mod-haven-city-breath-of-peace-set-enabled #f)
+     (smoke-go #f "hj2-ctyport-start" 25.0)
+     (smoke-park-shot (traffic-type guard-car) 'h-hellcat "hj2-hellcat-blue" "nd-hellcat-blue" #t)
+     )
+    ((22)
+     ;; bop-aggro: Breath of Peace on (the alert on); an offence against the guard nearest Jak raises
+     ;; the alert, then Jak stays where he is without another one. 40 s later, past the 30 s that start
+     ;; an alert's end without offence, the guards still near him hunt him on and the alert runs (they
+     ;; all stood down at 30 s before); then Jak is put in Genc, far from them: they lose him and the
+     ;; alert ends
+     ((-> *mod-haven-city-breath-of-peace-menu* entries 0 on-confirm))
+     (smoke-invulnerable #t)
+     (smoke-step "ctyport-start")
+     (start 'play (get-continue-by-name *game-info* "ctyport-start"))
+     (smoke-wait 25.0)
+     (let ((g (smoke-closest 'crimson-guard)))
+       (format 0 "SMOKE nearest guard at ~M~%" *smoke-near-d*)
+       (smoke-check "a guard out" g)
+       (when g
+         (smoke-step "offence")
+         (smoke-offence g *target*)
+         (smoke-fleet-reset)
+         (let ((t0 (-> *display* real-clock frame-counter))
+               (next 0)
+               )
+           (while (< (- (-> *display* real-clock frame-counter) t0) (seconds 40))
+             (smoke-fleet-count)
+             (when (>= (- (-> *display* real-clock frame-counter) t0) (* next 300))
+               (format 0 "SMOKE at ~D s: alert ~D, guards on Jak ~D~%" next (smoke-alert-level) (-> *smoke-fleet* on-jak))
+               (+! next 5)
+               )
+             (smoke-frame)
+             )
+           )
+         (smoke-print-alert "40 s after the offence")
+         (smoke-shot "bop-aggro-40s")
+         (smoke-check "40 s after the offence the alert still runs" (>= (smoke-alert-level) 1))
+         (smoke-check "guards still hunt Jak" (> (-> *smoke-fleet* on-jak) 0))
+         (smoke-move-jak "ctygenb-start")
+         (let ((t0 (-> *display* real-clock frame-counter))
+               (ended -1.0)
+               )
+           (while (and (< ended 0.0) (< (- (-> *display* real-clock frame-counter) t0) (seconds 40)))
+             (if (zero? (smoke-alert-level))
+                 (set! ended (* 0.0033333334 (the float (- (-> *display* real-clock frame-counter) t0))))
+                 )
+             (smoke-frame)
+             )
+           (format 0 "SMOKE Jak away: the alert ended after ~,,1f s (-1: not in 40 s)~%" ended)
+           (smoke-check "away from the hunters, the alert ends" (>= ended 0.0))
+           )
+         )
+       )
+     (mod-haven-city-breath-of-peace-set-enabled #f)
      )
     )
   (smoke-invulnerable #f)

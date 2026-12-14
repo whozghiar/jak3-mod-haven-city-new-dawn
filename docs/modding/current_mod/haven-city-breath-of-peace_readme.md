@@ -99,7 +99,7 @@ method-45:
 | Settings | Jak 2's five-level table in Jak 3's layout. Level 0 is Jak 3's stock level 0 (3 tazers, 3 rifles, 1 grenadier). Levels 1-4 scale Jak 2's guard counts by Jak 3's denser patrol and keep Jak 2's aim and fire timings. |
 | Raise | Civilian hit by a shot or explosion, or twice in melee (stock). Any attack on a guard (mod hook). Attack on a Hellcat: level 2. Kill escalation: 8 kills per level of civilians, guards and their vehicles. |
 | Hunt | Every frame of an active alert, each guard receives `'member-attacked` (Jak 3's own "angry at Jak" hatred switch) and each blue Hellcat and guard bike `'alert-begin`. A ship answers `'alert-begin` only while the alert is on: Jak 3's squad sends it alone (`ff-squad-control-method-47`) when a pilot is knocked off, which the guards ignore, so with the alert off the ships hunted a thief and the guards did not. |
-| End | After 30 s without offence the alert enters its ending phase: guards and Hellcats stand down (hatred reset, `'end-pursuit`, `'alert-end`) and no new guard or Hellcat activates. Three seconds after the last hunter stood down, the level drops to 0. Jak 2 waited for every guard to leave; Jak 3's denser patrols would keep that from ever happening. |
+| End | After 30 s without offence the alert enters its ending phase: no new guard or Hellcat activates, and the hunters that lost Jak stand down (hatred reset, `'end-pursuit`, `'alert-end`), while those still in contact chase on, as Jak 2's guards did until they lost him: a guard within 60 m of Jak, a Hellcat or guard bike within 100 m (`mod-haven-city-breath-of-peace-in-contact?`). Three seconds after the last hunter stood down, the level drops to 0. Jak 2 waited for every guard to leave; Jak 3's denser patrols would keep that from ever happening, so only the hunters count. |
 | Music | Jak 3's city battle track `fight1`, written each frame on the faction manager's own persistent key `'cty-faction-music`, so it never flickers back mid-alert. `city1` is restored at the end the way the game does it. |
 | HUD | `*game-info* wanted-flash`, which still drives the red minimap ring. |
 | Pool | While alerted, the guard pool is the alert's target count + 4 (traffic cap: 20 per type). |
@@ -197,7 +197,7 @@ mod's [test notebook](haven_city_new_dawn_tests.md); the checks below are the on
 | Peace on, in a KG or Metal Head district | Robots and Metal Heads vanish. Guards walk in. Citizens appear in KG districts, not in the Metal Head zone. |
 | Peace on, start a city mission with enemies (port fight, HQ defence) | The mission's enemies spawn: peace steps aside. |
 | Alert on, shoot a civilian | Minimap ring pulses red, battle music starts, guards attack Jak. |
-| Alert on, wait about 30 s away from guards | Guards stand down, music and minimap return to normal. |
+| Alert on, wait about 30 s away from guards | Guards stand down, music and minimap return to normal. Guards still on Jak's heels keep hunting him until he gets away from them. |
 | Mode on | Blue Hellcats and guard bikes with a guard at the controls fly the traffic lanes. |
 | Alert on, shoot a Hellcat or a guard bike | It chases Jak and fires its front gun. |
 | A pilot | Blue guard, no dark guard mesh, no weapon. |

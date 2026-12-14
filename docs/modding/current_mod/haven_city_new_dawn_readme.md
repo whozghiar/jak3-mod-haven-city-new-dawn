@@ -327,8 +327,8 @@ guards and citizens, 120 m for vehicles. During the war the mod widens these to 
 (`hj2-war-cell-dist`), so guards come from further away and the fights look larger.
 
 How many at once (`jak2-haven-city-war.gc`): 20 guards (`HJ2_WAR_GUARDS`), the most the traffic
-holds of one unit type (its arrays keep 20 of each), 4 jetpack guards, 4 citizens of each of the 3
-citizen types (`HJ2_WAR_WALKERS`) and 3 vehicles of each of the 6 vehicle types
+holds of one unit type (its arrays keep 20 of each), 4 jetpack guards, 1 citizen of each of the 3
+citizen types (`HJ2_WAR_WALKERS`: a few fleeing the war, 4 of each was too many) and 3 vehicles of each of the 6 vehicle types
 (`HJ2_WAR_VEHICLES`), plus the ships of [5.8](#58-transports-and-vehicles). Every unit on foot holds
 a place on its district's navigation mesh, 64 by default: a crowd past it gets none (`unable to
 allocate nav-mesh` in the log, and with 30 guards the game crashed). The districts' meshes take 128
@@ -336,10 +336,10 @@ allocate nav-mesh` in the log, and with 30 guards the game crashed). The distric
 district's heap a place). More guards on foot would need a second guard type in the traffic.
 
 Measured in game (test `war-crowd`, [the test notebook](haven_city_new_dawn_tests.md)), once a
-second for 60 s: in the slums, on average 16.3 guards (8.4 blue, 7.9 red and yellow), 5.5 citizens
-(10 at most), 11.9 ground vehicles, 5.1 ships and 3.1 jetpack guards; at the port, where fewer
-guards come out, 2.8 guards, 3.6 citizens and 22 ground vehicles. With one citizen and one vehicle
-of each type, the war had 3 citizens and 6 ground vehicles at most.
+second for 60 s: in the slums, on average 16.9 guards (9.3 blue, 7.6 red and yellow), 2.7 citizens
+(3 at most), 11.8 ground vehicles, 5.9 ships and 3.4 jetpack guards; at the port, where fewer
+guards come out, 4.8 guards, 1.6 citizens and 20.1 ground vehicles. With four citizens of each
+type, the slums had 5.5 citizens on average and 10 at most: too many for a war zone.
 
 ### 5.6 Death: the purple cloud
 
@@ -522,9 +522,19 @@ Where the game uses each color:
 |---|---|---|
 | Anti-air turret | Blue | Blue (the city's turrets are the Freedom League's) |
 | Transport | (none) | Red for the Krimzon Guard's ships, blue for the Freedom Fighters' |
-| Hellcat | Blue (Breath of Peace's patrols, Jak 3's city) | Half red, half blue (by process id), one at most, a pilot of its side |
-| Guard bike | Blue | Half red, half blue, one at most, a rider of its side |
+| Hellcat | Blue (Jak 2's city, and Breath of Peace's patrols in Jak 3's city) | Half red, half blue (by process id), four at most, a pilot of its side |
+| Guard bike | Blue | Half red, half blue, four at most, a rider of its side |
 | Jetpack guard | (none) | Red or blue, by side |
+
+Every Hellcat is Jak 2's model: `h-hellcat`, the Hellcat of Jak 2's city, draws `hj2-hellcat-blue`
+or, during the war, its side's color, never Jak 3's own Hellcat (`hellcat-ag`, another model). A
+build-actor model has no collision mesh and no shadow: `hj2-hellcat-skeleton` (`havenj2-traffic.gc`)
+takes them from Jak 3's `hellcat-ag`, loaded with havenj2 (same six joints, the mesh on joint 3), as
+the meshes Jak's hits and Jak himself collide with. Breath of Peace's Hellcat in Jak 3's city has
+none yet: `hellcat-ag` is not in `CTYPESA`, so `find-collision-meshes` finds nothing for it. Test
+`hellcat-look`: [the test notebook](haven_city_new_dawn_tests.md).
+
+![Jak 2's Hellcat in blue, parked in Jak 2's port (test `hellcat-look`)](../../img/mod/nd-hellcat-blue.jpg)
 
 Breath of Peace's patrols in Jak 3's city are Jak 2's Hellcat and guard bike recolored blue by the
 same rule, made by master-dev's `mod_models` (`custom_assets/jak3/models/models.jsonc`), not by the
@@ -565,7 +575,10 @@ Why the bike and Hellcat rules name their textures and go one way only: the mod'
 paints some of those textures blue, and the rips are extracted with the pack when it is installed.
 A red-to-blue rule leaves an already blue texel as it is, a blue-to-red rule turns it red, so
 each variant comes out the same with or without the pack. Limiting the rule to the textures the
-pack paints keeps the Hellcat's windshield, naturally bluish, as it is.
+pack paints, with the Hellcat's red gauge frame and windshield band (`gauge01`, `windshield01`), keeps
+the rest as it is: the windshield's glass, bluish, is outside the red window. The blue Hellcats take a
+wider window, 25 degrees of red at 20 % saturation (`hj2-hellcat-blue`, `bop-hellcat-blue`): at 15
+degrees and 30 %, a quarter of `wing02`'s texels stayed red.
 
 ### 6.3 Making a new variant
 

@@ -882,22 +882,50 @@ one of the war included. No side effects."
   (none)
   )
 
-(defmethod init-rbody-control! ((this h-hellcat))
-  "Skeleton (hellcat-ag, in havenj2's DGO), Jak 3's stock Hellcat physics (same pilot
-   stance and vehicle type as the city cars, so Jak can steal and fly it), the front turret, and the
-   Freedom League mark: a guard, never targeted by guards. No minimap icon yet."
-  (initialize-skeleton
-    this
-    ;; during the war mode, one side's colors (hj2-war-vehicle-red?)
-    (cond
-      ((not (hj2-war-on?))
-       (the-as skeleton-group (art-group-get-by-name *level* "skel-h-hellcat" (the-as (pointer level) #f)))
-       )
-      ((hj2-war-vehicle-red? this) *hj2-hellcat-red-sg*)
-      (else *hj2-hellcat-blue-sg*)
+(defun hj2-hellcat-skeleton ((this process-drawable) (sg skeleton-group))
+  "Set up a Hellcat's skeleton with sg, Jak 2's Hellcat rebuilt by the level port (hj2-hellcat-red or
+   hj2-hellcat-blue), in place of Jak 3's own Hellcat (skel-h-hellcat, hellcat-ag: another model). The
+   rebuilt model has no collision mesh and no shadow (build-actor makes neither), so the mesh prims'
+   meshes and the shadow are taken from Jak 3's hellcat-ag, loaded with havenj2 (same 6 joints, mesh on
+   joint 3): without them Jak's hits and Jak himself went through the Hellcat. Returns nothing. Side
+   effects: this's draw and skeleton, the meshes of its collide-shape's mesh prims."
+  (initialize-skeleton this sg (the-as pair 0))
+  (let* ((stock-sg (the-as skeleton-group (art-group-get-by-name *level* "skel-h-hellcat" (the-as (pointer level) #f))))
+         (stock-ag (the-as art-group (and stock-sg (art-group-get-by-name *level* (-> stock-sg art-group-name) (the-as (pointer level) #f)))))
+         (jgeo-idx (if stock-sg (-> stock-sg jgeo) -1))
+         )
+    (when stock-ag
+      ;; hellcat-shadow-mg is slot 4 of hellcat-ag
+      (if (and (> (-> stock-ag length) 4) (-> stock-ag data 4) (= (-> stock-ag data 4 type) shadow-geo))
+          (set! (-> this draw shadow) (the-as shadow-geo (-> stock-ag data 4)))
+          )
+      ;; find-collision-meshes reads 'collide-mesh-group from the drawn joint geometry: look the meshes
+      ;; up in hellcat-ag's, then put the rebuilt model's back
+      (when (and (>= jgeo-idx 0)
+                 (< jgeo-idx (-> stock-ag length))
+                 (-> stock-ag data jgeo-idx)
+                 (= (-> stock-ag data jgeo-idx type) art-joint-geo)
+                 (-> this root)
+                 (type? (-> this root) collide-shape)
+                 )
+        (let ((own-jgeo (-> this draw jgeo)))
+          (set! (-> this draw jgeo) (the-as art-joint-geo (-> stock-ag data jgeo-idx)))
+          (find-collision-meshes (the-as collide-shape (-> this root)))
+          (set! (-> this draw jgeo) own-jgeo)
+          )
+        )
       )
-    (the-as pair 0)
     )
+  (none)
+  )
+
+(defmethod init-rbody-control! ((this h-hellcat))
+  "Skeleton (Jak 2's Hellcat rebuilt in the Freedom League's blue, or during the war mode in one
+   side's colors; hj2-hellcat-skeleton), Jak 3's stock Hellcat physics (same pilot stance and vehicle
+   type as the city cars, so Jak can steal and fly it), the front turret, and the Freedom League mark:
+   a guard, never targeted by guards. No minimap icon yet."
+  ;; blue out of the war; during it, one side's colors (hj2-war-vehicle-red?)
+  (hj2-hellcat-skeleton this (if (hj2-war-vehicle-red? this) *hj2-hellcat-red-sg* *hj2-hellcat-blue-sg*))
   (alloc-rbody-control! this *h-hellcat-constants*)
   ;; rider hands follow the hull (joint 3 "main"): the Hellcat has no steering wheel joints
   (set! (-> this rider-hand-joint-array 0) 3)

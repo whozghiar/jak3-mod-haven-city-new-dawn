@@ -80,8 +80,8 @@
     "bop-hellcat-blue": {
       "level": "ctypesa",
       "mesh": "jak2/lwidea/hellcat-lod0.glb",
-      "recolor": {"hues": [-15, 15], "rotate": 217, "min_saturation": 0.3,
-                  "textures": ["backThing01", "dash01", "hood01", "jetTop01", "kcfrontend01", "stripe03", "wing01", "wing02"]}
+      "recolor": {"hues": [-25, 25], "rotate": 217, "min_saturation": 0.2,
+                  "textures": ["backThing01", "dash01", "hood01", "jetTop01", "kcfrontend01", "stripe03", "wing01", "wing02", "gauge01", "windshield01"]}
     },
     "bop-guard-bike-blue": {
       "level": "ctypesa",

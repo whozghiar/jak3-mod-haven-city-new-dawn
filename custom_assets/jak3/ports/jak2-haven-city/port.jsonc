@@ -1372,7 +1372,7 @@
     "hj2-hellcat-red": {"model": "hj2-hellcat-red", "rip": "lwidea/hellcat-lod0.glb", "prims": null, "collide": null,
                         "recolor": {"hues": [190, 250], "rotate": 143, "min_saturation": 0.3, "textures": ["backThing01", "dash01", "hood01", "jetTop01", "kcfrontend01", "stripe03", "wing01", "wing02"]}},
     "hj2-hellcat-blue": {"model": "hj2-hellcat-blue", "rip": "lwidea/hellcat-lod0.glb", "prims": null, "collide": null,
-                         "recolor": {"hues": [-15, 15], "rotate": 217, "min_saturation": 0.3, "textures": ["backThing01", "dash01", "hood01", "jetTop01", "kcfrontend01", "stripe03", "wing01", "wing02"]}},
+                         "recolor": {"hues": [-25, 25], "rotate": 217, "min_saturation": 0.2, "textures": ["backThing01", "dash01", "hood01", "jetTop01", "kcfrontend01", "stripe03", "wing01", "wing02", "gauge01", "windshield01"]}},
     // The war mode (jak2-haven-city-war.gc, skelgroups there): no actor places these models, the
     // levels' "models" lists bring them (havenj2: all; the outer places: hj2-kg-red and
     // hj2-kg-yellow; hj2-war: all, for Jak 3's own city). More model keys:
