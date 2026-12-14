@@ -20,7 +20,7 @@
 ;; Jak 2's propa plays no hit sound). The
 ;; Baron speaks from it like in Jak 2 (hj2-propa-speech): his speeches are Jak 2's voice files,
 ;; packed for Jak 3 by the build (*hj2-propa-sounds*, see "voices" in the port). When the game is in
-;; French and the war mode is off, Torn speaks instead: the user's recordings (*hj2-torn-sounds*,
+;; French, Torn speaks instead, war mode or not: the user's recordings (*hj2-torn-sounds*,
 ;; "voice_files" in the port).
 (define-extern *hj2-propa-sounds* (array string))
 (define-extern *hj2-torn-sounds* (array string))
@@ -184,9 +184,9 @@
 
 (defun hj2-propa-sound-name ((index uint))
   "The speech a speaker says at index (its sound-index, into *hj2-propa-sounds*): the Baron's, or
-Torn's (*hj2-torn-sounds*, index modulo their count) while the game is in French and the war mode
-is off (hj2-french?, hj2-war-on?: jak2-haven-city-war.gc). No side effects."
-  (if (and (hj2-french?) (not (hj2-war-on?)) (> (-> *hj2-torn-sounds* length) 0))
+Torn's (*hj2-torn-sounds*, index modulo their count) while the game is in French (hj2-french?:
+jak2-haven-city-war.gc), war mode or not. No side effects."
+  (if (and (hj2-french?) (> (-> *hj2-torn-sounds* length) 0))
       (-> *hj2-torn-sounds* (mod (the-as int index) (-> *hj2-torn-sounds* length)))
       (-> *hj2-propa-sounds* index)
       )
@@ -443,8 +443,11 @@ bank, 'j2palca1: the gate asks for it before opening, *hj2-door-sound-banks*)."
 ;; the street (9 of them in the slums, the industrial and generic districts and by the stadium).
 ;; At the end of the game (the power station mission done, so no mission id counts), Jak 2 pops it
 ;; up when Jak drives a vehicle within 100m of it while the city's alert is at least 1; so does
-;; this one, and also when Jak is Dark Jak or Light Jak within 100m, whatever the alert, war mode
-;; on or off (hj2-cty-guard-turret-target?). Up, it tracks him (leading his speed) and fires bursts
+;; this one, and also when Jak is Dark Jak or Light Jak within 100m, whatever the alert
+;; (hj2-cty-guard-turret-target?). During the war it never fires at Jak (the turrets are the
+;; Freedom League's, his side): it pops up for a Krimzon Guard Hellcat or guard bike within 100m and
+;; fires at it, then at the next one, until none is left (hj2-cty-guard-turret-ship). Up, it tracks
+;; its target (leading its speed) and fires bursts
 ;; of 5 double guard shots; it sinks back once he is 120m away, or neither drives nor is Dark Jak
 ;; or Light Jak any more (Jak 2 kept it up while the alert lasted, firing at him on foot). Jak 2's alert is its traffic engine's;
 ;; here it is the Freedom League squad's (*ff-squad-control*, havenj2-traffic.gc), the one Jak 3's
@@ -572,11 +575,73 @@ havenj2's squad doesn't exist. No side effects."
 (defun hj2-cty-guard-turret-target? ((tgt process-focusable) (rising? symbol))
   "Does the turret go up for (rising? #t), or stay up and fire at (#f), its target tgt (Jak)? Jak as
 Dark Jak or Light Jak, always; Jak driving a vehicle, to go up while the city's alert is at least
-1 (*mod-jak2-haven-city-alert* on), to stay up whatever it is now. No side effects."
-  (or (focus-test? tgt dark light)
-      (and (focus-test? tgt pilot)
-           (or (not rising?) (and *mod-jak2-haven-city-alert* (>= (hj2-city-alert-level) 1)))
+1 (*mod-jak2-haven-city-alert* on), to stay up whatever it is now. Never during the war of Jak 2's
+world (hj2-war-jak2-on?): the turrets are the Freedom League's, Jak's side, and fire at the Krimzon
+Guard's ships instead (hj2-cty-guard-turret-ship). No side effects."
+  (and (not (hj2-war-jak2-on?))
+       (or (focus-test? tgt dark light)
+           (and (focus-test? tgt pilot)
+                (or (not rising?) (and *mod-jak2-haven-city-alert* (>= (hj2-city-alert-level) 1)))
+                )
            )
+       )
+  )
+
+;; how near a Krimzon Guard ship makes a turret pop up during the war (Jak 2's 100 m for Jak)
+(defconstant HJ2_TURRET_SHIP_RANGE (meters 100))
+
+(defun hj2-cty-guard-turret-ship-ok? ((proc process))
+  "Is proc a ship a turret fires at during the war of Jak 2's world: a Hellcat or a guard bike of the
+Krimzon Guard's side (hj2-war-vehicle-red?, havenj2-traffic.gc), still flown by its pilot and not
+destroyed? No side effects."
+  (and proc
+       (hj2-war-jak2-on?)
+       (or (type? proc h-hellcat) (type? proc hj2-guard-bike))
+       (hj2-war-vehicle-red? proc)
+       (logtest? (vehicle-flag ai-driving) (-> (the-as vehicle proc) v-flags))
+       (not (logtest? (vehicle-flag dead) (-> (the-as vehicle proc) v-flags)))
+       (not (focus-test? (the-as process-focusable proc) dead inactive))
+       )
+  )
+
+(defun hj2-cty-guard-turret-ship ((this process-drawable))
+  "The Krimzon Guard ship nearest the turret this within HJ2_TURRET_SHIP_RANGE (horizontally) during
+the war of Jak 2's world (hj2-cty-guard-turret-ship-ok?), from the city's flying traffic; #f when
+there is none or the war is off. No side effects."
+  (let ((best (the-as process-focusable #f))
+        (best-d (square HJ2_TURRET_SHIP_RANGE))
+        )
+    (when (and *traffic-engine* (hj2-war-jak2-on?))
+      (let ((trk (-> *traffic-engine* tracker0)))
+        (dotimes (i (the-as int (-> trk active-object-count)))
+          (let ((tt (-> trk active-object-type-list i)))
+            (when (or (= tt (traffic-type guard-car)) (= tt (traffic-type guard-bike)))
+              (let ((v (handle->process (-> trk active-object-list i))))
+                (when (hj2-cty-guard-turret-ship-ok? v)
+                  (let ((d (vector-vector-xz-distance-squared (-> (the-as process-focusable v) root trans) (-> this root trans))))
+                    (when (< d best-d)
+                      (set! best-d d)
+                      (set! best (the-as process-focusable v))
+                      )
+                    )
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+    best
+    )
+  )
+
+(defun hj2-cty-guard-turret-foe-ok? ((tgt process-focusable))
+  "Does a popped-up turret keep firing at tgt: Jak, as hj2-cty-guard-turret-target? says (staying up,
+whatever the alert); a Krimzon Guard ship of the war, while hj2-cty-guard-turret-ship-ok?. No side
+effects."
+  (if (= tgt *target*)
+      (hj2-cty-guard-turret-target? tgt #f)
+      (hj2-cty-guard-turret-ship-ok? tgt)
       )
   )
 
@@ -698,6 +763,13 @@ root's position. Returns a vector (mode 3: a static one, overwritten by the next
         (go-virtual hostile)
         )
       )
+    ;; at war: a Krimzon Guard ship within 100 m becomes its target (hj2-cty-guard-turret-ship)
+    (let ((ship (hj2-cty-guard-turret-ship self)))
+      (when ship
+        (focus-on! (-> self focus) ship)
+        (go-virtual hostile)
+        )
+      )
     ;; hidden: blue (red until its blue art group is found)
     (hj2-cty-guard-turret-color self)
     (transform-post)
@@ -786,7 +858,8 @@ and num-shots."
               (rot-zxy-from-vector! s2-0 s3-1)
               (set! (-> s4-1 x) (deg- (-> s2-0 x) (-> s0-1 x)))
               (set! (-> s4-1 y) (deg- (-> s2-0 y) (-> s0-1 y)))
-              (if (focus-test? s5-0 pilot)
+              ;; 200 degrees/s at Jak driving, or at a ship of the war (not Jak)
+              (if (or (focus-test? s5-0 pilot) (!= s5-0 *target*))
                   (set! (-> this angle-turret) (deg-seek (-> this angle-turret) (-> s4-1 y) (* 36408.89 (seconds-per-frame))))
                   (set! (-> this angle-turret) (deg-seek (-> this angle-turret) (-> s4-1 y) (* 18204.445 (seconds-per-frame))))
                   )
@@ -847,9 +920,9 @@ and num-shots."
           ((zero? (-> self next-time-shot))
            (aim-at-focus self)
            )
-          ;; Jak on foot, neither Dark Jak nor Light Jak: no shot, back to aiming
+          ;; Jak on foot, neither Dark Jak nor Light Jak (or a ship gone): no shot, back to aiming
           ((let ((tgt (the-as process-focusable (handle->process (-> self focus handle)))))
-             (not (and tgt (hj2-cty-guard-turret-target? tgt #f)))
+             (not (and tgt (hj2-cty-guard-turret-foe-ok? tgt)))
              )
            (set! (-> self next-time-shot) 0)
            )
@@ -868,12 +941,22 @@ and num-shots."
                                   (< (vector-vector-xz-distance-squared (get-trans gp-0 0) (-> self root trans))
                                      (square 491520.0)
                                      )
-                                  (hj2-cty-guard-turret-target? gp-0 #f)
+                                  (hj2-cty-guard-turret-foe-ok? gp-0)
                                   )
                              #t
                              #f
                              )
                 )
+          )
+        ;; at war, its ship destroyed or gone: the next Krimzon Guard ship within 100 m, if any
+        (when (not in-range)
+          (let ((ship (hj2-cty-guard-turret-ship self)))
+            (when ship
+              (focus-on! (-> self focus) ship)
+              (set! (-> self next-time-shot) 0)
+              (set! in-range #t)
+              )
+            )
           )
         )
       )

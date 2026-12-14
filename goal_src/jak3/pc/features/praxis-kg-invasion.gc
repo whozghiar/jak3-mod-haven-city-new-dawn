@@ -363,6 +363,17 @@ ended). No side effects."
   (= (pki-guard-side proc) PKI_SIDE_KG)
   )
 
+(defun pki-no-aim? ((proc process))
+  "Does the auto-aim of Jak's gun skip the guard on foot proc? #t for a Freedom League (blue) guard,
+Jak's side: while Breath of Peace is on in Jak 3's city (any guard but a Krimzon Guard of the
+invasion), and during the war of New Dawn's Jak 2 world (hj2-war-guard-side). Jak's shots still hit
+it when he aims by hand. Called by crimson-guard's get-search-info-flag (guard.gc). No side
+effects."
+  (or (and *mod-haven-city-breath-of-peace-enabled* (mod-haven-city-breath-of-peace-city?) (not (pki-kg? proc)))
+      (and (hj2-war-jak2-on?) (= (hj2-war-guard-side proc) HJ2_SIDE_FF))
+      )
+  )
+
 (defun pki-yellow? ((proc process))
   "#t for a yellow Krimzon Guard (Jak 2's dark guard). No side effects."
   (let ((look (pki-look proc)))

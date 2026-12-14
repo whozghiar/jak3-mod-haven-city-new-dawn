@@ -438,7 +438,8 @@ district's guard levels may not have loaded by the census, 2026-12-11)."
        )
      )
     ((5)
-     ;; busier streets: the citizens' pools and caps (16/15 male and female, 10/9 fat)
+     ;; busier streets: the citizens' pools and caps (16/15 male and female, 10/9 fat), the guards'
+     ;; cap 2.6 times the alert level's (16 at level 0: 7 tazers, 7 rifles, 2 grenadiers) and pool 20
      (smoke-go #f #f #f #t "ctyport-start" 10.0)
      (smoke-print-pools)
      (begin
@@ -450,6 +451,11 @@ district's guard levels may not have loaded by the census, 2026-12-11)."
        (smoke-check "fat citizens 10/9"
                     (and (= (smoke-traffic (the int (traffic-type civilian-fat)) SMOKE_TI_WANT) 10)
                          (= (smoke-traffic (the int (traffic-type civilian-fat)) SMOKE_TI_TARGET) 9)
+                         )
+                    )
+       (smoke-check "guards 20/16"
+                    (and (= (smoke-traffic (the int (traffic-type guard-a)) SMOKE_TI_WANT) 20)
+                         (= (smoke-traffic (the int (traffic-type guard-a)) SMOKE_TI_TARGET) 16)
                          )
                     )
        )

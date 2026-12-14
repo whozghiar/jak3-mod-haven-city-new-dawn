@@ -27,6 +27,7 @@
 (define-extern *mod-haven-city-breath-of-peace-alert* symbol)
 (define-extern *mod-haven-city-breath-of-peace-hellcats* symbol)
 (define-extern *mod-haven-city-breath-of-peace-crowds* symbol)
+(define-extern *mod-haven-city-breath-of-peace-enabled* symbol)
 (define-extern *mod-haven-city-breath-of-peace-peace-active* symbol)
 (define-extern *mod-haven-city-breath-of-peace-peace-alias* pair)
 (define-extern *mod-haven-city-breath-of-peace-city-aliases* (array symbol))
@@ -830,20 +831,40 @@ the traffic lanes (its active state). Returns nothing."
   (none)
   )
 
+(defun mod-haven-city-breath-of-peace-air-or-citizen? ((other city-attacker-info))
+  "Is the fighter other (an attack-controller entry) a citizen (type 1) or a vehicle (a ship of
+either side)? A ship of this mode never takes one as its foe: the ships hunt the other side's units
+on the ground (the owner's ask, 2026-12-14). No side effects."
+  (or (= (-> other self-type) 1)
+      (let ((p (handle->process (-> other proc))))
+        (and p (type? p vehicle))
+        )
+      )
+  )
+
 (defun mod-haven-city-breath-of-peace-red-hatred ((self process) (other city-attacker-info))
   "hatred-map-callback of a red ship's attack-controller entry (self: the ship, other: a fighter it
-might attack): no citizen (type 1) as a foe, the controller's table for the rest. Returns the hatred
-entry: 0 none, -1 the table's. No side effects."
-  (if (= (-> other self-type) 1) 0 -1)
+might attack): no citizen nor ship as a foe (mod-haven-city-breath-of-peace-air-or-citizen?), the
+controller's table for the rest (the blue guards on the ground). Returns the hatred entry: 0 none,
+-1 the table's. No side effects."
+  (if (mod-haven-city-breath-of-peace-air-or-citizen? other) 0 -1)
+  )
+
+(defun mod-haven-city-breath-of-peace-blue-hatred ((self process) (other city-attacker-info))
+  "hatred-map-callback of a blue ship's attack-controller entry (it fights as a rifle guard, 4): no
+citizen nor ship as a foe (mod-haven-city-breath-of-peace-air-or-citizen?), the controller's table
+for the rest (the invasion's red and yellow units on the ground). Returns the hatred entry: 0 none,
+-1 the table's. No side effects."
+  (if (mod-haven-city-breath-of-peace-air-or-citizen? other) 0 -1)
   )
 
 (defun mod-haven-city-breath-of-peace-red-angry ((self process) (other city-attacker-info))
   "hatred-map-callback of a red ship Jak hit: Jak above all (the guards' angry entry, as Jak 3's
-guards use after 'member-attacked), no citizen, the table for the rest. Returns the hatred entry.
+guards use after 'member-attacked), no citizen nor other ship, the table for the rest. Returns the hatred entry.
 No side effects."
-  (case (-> other self-type)
-    ((0) (-> *cty-attack-controller* guard-angry-hatred-info-index))
-    ((1) 0)
+  (cond
+    ((= (-> other self-type) 0) (-> *cty-attack-controller* guard-angry-hatred-info-index))
+    ((mod-haven-city-breath-of-peace-air-or-citizen? other) 0)
     (else -1)
     )
   )
@@ -882,7 +903,8 @@ Returns nothing."
   "Called first by both posts of both classes. During the Praxis invasion an AI-flown veh (p: its
 pursuit) keeps an entry in Jak 3's attack controller (made when it has none or lost it; none when the
 controller is full): a red ship as the faction praxis-kguard (PKI_TARGET_PRAXIS), no citizen as a
-foe (mod-haven-city-breath-of-peace-red-hatred); a blue one as a rifle guard (4). The controller picks
+foe (mod-haven-city-breath-of-peace-red-hatred); a blue one as a rifle guard (4), its foes the red
+side's units on the ground (mod-haven-city-breath-of-peace-blue-hatred). The controller picks
 its foe like a guard's (a new pick at most every second); veh takes it as its pursuit target (foe?),
 unless it chases Jak for the alert (alert flag), and drops it once the controller has none or it
 died. Out of the invasion, or flown by Jak, veh leaves the controller
@@ -902,9 +924,11 @@ died. Out of the invasion, or flown by Jak, veh leaves the controller
          (set! a (allocate-attacker *cty-attack-controller*))
          (when a
            (init! a veh (if (-> p red?) PKI_TARGET_PRAXIS 4))
-           (if (-> p red?)
-               (set! (-> a hatred-map-callback) mod-haven-city-breath-of-peace-red-hatred)
-               )
+           (set! (-> a hatred-map-callback) (if (-> p red?)
+                                                mod-haven-city-breath-of-peace-red-hatred
+                                                mod-haven-city-breath-of-peace-blue-hatred
+                                                )
+                 )
            )
          (set! (-> p attacker) a)
          )
@@ -1157,6 +1181,17 @@ invasion's attack controller (mod-haven-city-breath-of-peace-ship-release). Retu
   (none)
   )
 
+(defun mod-haven-city-breath-of-peace-ship-search-flag ((p mod-haven-city-breath-of-peace-pursuit) (stock search-info-flag))
+  "get-search-info-flag of both classes (p: the ship's pursuit, stock: the flags process-focusable
+gives it, a guard's): abort for a blue ship, Jak's side, while the mode is on, so the auto-aim of
+Jak's gun skips it (his shots still hit it when he aims by hand); stock for a red ship of the
+invasion, a target. No side effects."
+  (if (and *mod-haven-city-breath-of-peace-enabled* (not (-> p red?)))
+      (search-info-flag abort)
+      stock
+      )
+  )
+
 (defun mod-haven-city-breath-of-peace-gunnery ((veh hvehicle) (tc turret-control))
   "Jak 2's player gunnery (vehicle-guard vehicle-method-94) while Jak flies veh: the front gun tc aims
    straight ahead, 40 m out, with no spread, and R1 fires a round every 0.35 s. Rounds are owned by
@@ -1285,6 +1320,11 @@ invasion's attack controller (mod-haven-city-breath-of-peace-ship-release). Retu
   ((method-of-type hvehicle vehicle-method-94) this)
   0
   (none)
+  )
+
+(defmethod get-search-info-flag ((this mod-haven-city-breath-of-peace-hellcat))
+  "Jak's auto-aim skips a blue Hellcat (mod-haven-city-breath-of-peace-ship-search-flag)."
+  (mod-haven-city-breath-of-peace-ship-search-flag (-> this pursuit) (call-parent-method this))
   )
 
 (defmethod vehicle-method-133 ((this mod-haven-city-breath-of-peace-hellcat) (arg0 traffic-object-spawn-params))
@@ -1485,6 +1525,11 @@ invasion's attack controller (mod-haven-city-breath-of-peace-ship-release). Retu
   ((method-of-type hvehicle vehicle-method-94) this)
   0
   (none)
+  )
+
+(defmethod get-search-info-flag ((this mod-haven-city-breath-of-peace-bike))
+  "Jak's auto-aim skips a blue guard bike (mod-haven-city-breath-of-peace-ship-search-flag)."
+  (mod-haven-city-breath-of-peace-ship-search-flag (-> this pursuit) (call-parent-method this))
   )
 
 (defmethod vehicle-method-133 ((this mod-haven-city-breath-of-peace-bike) (arg0 traffic-object-spawn-params))
@@ -1694,8 +1739,9 @@ this frame). Returns nothing."
 (defconstant MOD_HAVEN_CITY_BREATH_OF_PEACE_CROWD_FEMALE 16)
 (defconstant MOD_HAVEN_CITY_BREATH_OF_PEACE_CROWD_FAT 10)
 
-;; Guard caps multiplier (stock 1.0: 3 tazers, 3 rifles, 1 grenadier; 1.7 gives 5, 5, 1).
-(defconstant MOD_HAVEN_CITY_BREATH_OF_PEACE_CROWD_GUARDS 1.7)
+;; Guard caps multiplier (stock 1.0: 3 tazers, 3 rifles, 1 grenadier; 2.6 gives 7, 7, 2: 16 of the
+;; engine's 20 guards per traffic type).
+(defconstant MOD_HAVEN_CITY_BREATH_OF_PEACE_CROWD_GUARDS 2.6)
 
 ;; Last state of the toggle seen by the city code, to restore stock caps once on switch-off.
 (define *mod-haven-city-breath-of-peace-crowds-was-on* #f)
@@ -1714,7 +1760,7 @@ this frame). Returns nothing."
 
 (defun mod-haven-city-breath-of-peace-crowds-update ((this ff-squad-control))
   "Per-frame crowd driver, after the stock pools of the frame are written. On: bigger citizen pools
-   and caps, guard caps x1.7 (applied by the alert pass of the next frame) with a pool to match.
+   and caps, guard caps x2.6 (applied by the alert pass of the next frame) with a pool to match.
    Switched off: guard multiplier back to 1.0 and citizen caps back to pool - 1 from stock pools."
   (let ((te (-> this traffic)))
     (cond

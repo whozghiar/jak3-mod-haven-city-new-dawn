@@ -907,12 +907,13 @@ request keeps its type. No side effects."
 
 ;; Unit counts ///////////////////////////////////////////////////////////////////////////////////
 
-;; The war's pools: guards (blue, red, yellow), jetpack guards; the citizens and the city's vehicles
-;; at most these, of each of their types (3 citizen types, 6 vehicle types).
+;; The war's pools: guards (blue, red, yellow: 20, the traffic's most of one type), jetpack guards; the
+;; citizens and the city's vehicles at most these, of each of their types (3 citizen types, 6 vehicle
+;; types). The districts' nav meshes take 128 users for these crowds (hj2-nav-max-users).
 (defconstant HJ2_WAR_GUARDS 20)
 (defconstant HJ2_WAR_JETPACKS 4) ;; two of each side (*hj2-war-look-share*); 3 kept one side at one
-(defconstant HJ2_WAR_WALKERS 1)
-(defconstant HJ2_WAR_VEHICLES 1)
+(defconstant HJ2_WAR_WALKERS 4)
+(defconstant HJ2_WAR_VEHICLES 3)
 
 (defun hj2-war-cell-dist ((kind int) (stock float))
   "Called by per-frame-cell-update (traffic-util.gc): the traffic wakes the citizens and guards of a

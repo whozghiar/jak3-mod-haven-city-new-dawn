@@ -324,9 +324,22 @@ before).
 
 Jak 3's traffic makes units appear in the street cells near the camera: within 20 m off screen for
 guards and citizens, 120 m for vehicles. During the war the mod widens these to 80 m and 180 m
-(`hj2-war-cell-dist`), so guards come from further away and the fights look larger. The number of
-guards stays 20: with 30, the city's navigation meshes ran out of room for them (`unable to
-allocate nav-mesh` in the log) and the game crashed.
+(`hj2-war-cell-dist`), so guards come from further away and the fights look larger.
+
+How many at once (`jak2-haven-city-war.gc`): 20 guards (`HJ2_WAR_GUARDS`), the most the traffic
+holds of one unit type (its arrays keep 20 of each), 4 jetpack guards, 4 citizens of each of the 3
+citizen types (`HJ2_WAR_WALKERS`) and 3 vehicles of each of the 6 vehicle types
+(`HJ2_WAR_VEHICLES`), plus the ships of [5.8](#58-transports-and-vehicles). Every unit on foot holds
+a place on its district's navigation mesh, 64 by default: a crowd past it gets none (`unable to
+allocate nav-mesh` in the log, and with 30 guards the game crashed). The districts' meshes take 128
+(`hj2-nav-max-users`, called by a hook in `nav-mesh.gc` as a district loads; 288 bytes of the
+district's heap a place). More guards on foot would need a second guard type in the traffic.
+
+Measured in game (test `war-crowd`, [the test notebook](haven_city_new_dawn_tests.md)), once a
+second for 60 s: in the slums, on average 16.3 guards (8.4 blue, 7.9 red and yellow), 5.5 citizens
+(10 at most), 11.9 ground vehicles, 5.1 ships and 3.1 jetpack guards; at the port, where fewer
+guards come out, 2.8 guards, 3.6 citizens and 22 ground vehicles. With one citizen and one vehicle
+of each type, the war had 3 citizens and 6 ground vehicles at most.
 
 ### 5.6 Death: the purple cloud
 
@@ -421,8 +434,9 @@ fought, 0 vanished.
 
 ![A Freedom Fighters transport dropping a blue guard](../../img/mod/war-transport-blue-drop.jpg)
 
-The Hellcats and guard bikes fly the lanes during the war too, half red, half blue, and they are
-rare: one Hellcat and one guard bike at most (`HJ2_WAR_AIR_VEHICLES`, `hj2-guard-vehicle-caps`).
+The Hellcats and guard bikes fly the lanes during the war too, half red, half blue: four Hellcats
+and four guard bikes at once (`HJ2_WAR_AIR_VEHICLES`, `hj2-guard-vehicle-caps`), whatever the alert
+switch, since the war keeps the alert at 0.
 Each is flown by a guard of its side: a red or yellow Krimzon Guard in a red one
 (`hj2-hellcat-pilot setup-lods`). Each goes after the other side (`hj2-war-vehicle-foe`, every
 frame while it has no target): a red one after the nearest blue guard on foot or Jak within 100 m,
@@ -432,6 +446,21 @@ blue pilot chasing a Krimzon Guard, a red bike with a red pilot chasing a blue g
 of 3 minutes of war, every vehicle's pilot checked against its color as it came out: 18 pilots, 0
 of the wrong side. The transports' guards in the last two: 39 landed and fought (rifle, grenade
 launcher, or knocked back on landing), 0 vanished.
+
+The city's anti-air turrets (`hj2-cty-guard-turret`, `havenj2-obs.gc`) are the Freedom League's
+during the war: they never rise for Jak, even as Dark Jak or driving
+(`hj2-cty-guard-turret-target?`). A red ship within 100 m of one (`hj2-cty-guard-turret-ship`, the
+nearest from the flying traffic) makes it rise and fire, turning at the speed Jak 2 gave it for a
+driving Jak; out of range or destroyed, it takes the next red ship in range, else sinks. Test
+`war-turrets`, 120 s by a turret of the industrial section: it rose twice, each time for a red
+ship within 100 m, and fired on 4,585 frames; never for Jak. The port has no turret: Jak 2 put them
+in the industrial sections, the slums, Genc and the stadium's street.
+
+Jak's gun aims by itself at no unit of his side during the war: a blue guard or a blue ship answers
+the target search with `abort` (`get-search-info-flag`: `pki-no-aim?` for the guards, `guard.gc`;
+`hj2-war-ship-search-flag` for the ships). His shots still hit them when he aims by hand. Test
+`no-aim`: 20 s of war, the search skipped 10 of 10 blue guard samples and 40 of 40 blue ship
+samples, and none of the 136 red guard and 80 red ship samples.
 
 ### 5.9 Jetpack guards
 
@@ -799,10 +828,11 @@ awake first.
 
 | | Red ship | Blue ship |
 |---|---|---|
-| Attacker type in Jak 3's attack controller | 13 (`PKI_TARGET_PRAXIS`), citizens ignored (`red-hatred`) | 4, a guard |
-| Fights | Jak, the Freedom League's guards and its blue ships | The red ships and the Krimzon Guard |
+| Attacker type in Jak 3's attack controller | 13 (`PKI_TARGET_PRAXIS`), citizens and ships ignored (`red-hatred`) | 4, a guard; citizens and ships ignored (`blue-hatred`) |
+| Fights | Jak and the Freedom League's guards on the ground | The Krimzon Guard's units on the ground |
 | Under attack by Jak | Hunts him (`red-angry`) | Jak 2's alert, as before |
-| Thief knocked off | No alert, its Krimzon Guard pilot vanishes (`vehicle-rider.gc`) | The squad's alert on Jak |
+| Thief knocked off | No alert, its Krimzon Guard pilot vanishes (`vehicle-rider.gc`) | The squad's alert on Jak, at its top level 4 while Breath of Peace's alert is on |
+| Jak's auto-aim | Aims at it | Skips it (`ship-search-flag`) |
 
 A ship registers in the attack controller each frame it flies itself and the invasion is on
 (`ship-foe`), and leaves it when it lands, boards, dies or the invasion ends (`ship-release`). The
@@ -812,7 +842,10 @@ attackers; the Krimzon Guard and the ships filled it, and a citizen given none c
 mod raises it to 128 (`cty-attack-controller.gc`, `og:praxis-kg-invasion`).
 
 **A stolen ship raises the alert.** Jak taking a guard ship knocks its pilot off (`target-pilot.gc`),
-and the pilot asks the squad for an alert on Jak (`squad-control-method-18`, `vehicle-rider.gc`).
+and the pilot asks the squad for an alert on Jak (`squad-control-method-18`, `vehicle-rider.gc`): of
+level 4, the top, while Breath of Peace's alert is on (`mod-haven-city-breath-of-peace-theft-level`),
+else Jak 3's 2. Jak first hangs on the ship's edge, Triangle again takes it
+(`mod-haven-city-breath-of-peace-hang-first?`, `vehicle-util.gc`).
 Jak 3's squad tells only its ships (`'alert-begin`); the guards on foot follow Jak 2's alert of
 Breath of Peace. So the ships answer `'alert-begin` only while that alert is on, and the alert is on
 by default: the ships and the guards then hunt Jak together.

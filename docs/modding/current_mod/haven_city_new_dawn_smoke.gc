@@ -1150,6 +1150,500 @@ districts around him load and the ones he left unload as when he flies between t
   )
 
 ;; ----------------------------------------------------------------------------
+;; Units vanishing on screen (scenario 15)
+;; ----------------------------------------------------------------------------
+
+;; the traffic's units seen on screen last frame, within 60 m of the camera and not dying
+(deftype smoke-vanish (structure)
+  ((n           int32)
+   (hs          handle 128)
+   (syms        symbol 128)
+   (states      symbol 128)
+   (dists       float 128)
+   (citizen-t   type)      ;; CWI's citizen and vehicle types, looked up by name (unknown in GAME)
+   (vehicle-t   type)
+   (seen        int32)     ;; unit-frames seen
+   (vanished    int32)     ;; gone or inactive the next frame, not dying
+   (died        int32)     ;; gone or inactive the next frame, dying
+   )
+  )
+
+(define *smoke-vanish* (new 'static 'smoke-vanish))
+
+(defun smoke-type-named ((name symbol))
+  "The type named name if its code is loaded, else #f."
+  (let ((v (-> name value)))
+    (if (and v (type? v type))
+        (the-as type v)
+        (the-as type #f)
+        )
+    )
+  )
+
+(defun smoke-dying-state? ((st symbol))
+  "Is st a state a unit dies, crashes or is knocked out in (its vanishing then is no fault)?"
+  (case st
+    (('die 'dying 'die-falling 'die-fast 'die-explode 'explode 'crash 'knocked 'knocked-recover 'exploding 'dead)
+     #t
+     )
+    (else
+      #f
+      )
+    )
+  )
+
+(defun smoke-vanish-reset ()
+  "Forget the counts and the units seen."
+  (let ((v *smoke-vanish*))
+    (set! (-> v n) 0)
+    (set! (-> v seen) 0)
+    (set! (-> v vanished) 0)
+    (set! (-> v died) 0)
+    (set! (-> v citizen-t) (smoke-type-named 'citizen))
+    (set! (-> v vehicle-t) (smoke-type-named 'vehicle))
+    )
+  (none)
+  )
+
+(defun smoke-vanish-one ((p process-tree))
+  "iterate-process-tree callback: keep a citizen, guard or vehicle of the traffic drawn on screen
+within 60 m of the camera, active and not dying."
+  (let ((v *smoke-vanish*))
+    (when (and (< (-> v n) 128)
+               (type? p process-focusable)
+               (or (and (-> v citizen-t) (type? p (-> v citizen-t))) (and (-> v vehicle-t) (type? p (-> v vehicle-t))))
+               )
+      (let ((pf (the-as process-focusable p)))
+        (when (and (not (focus-test? pf inactive dead))
+                   (-> pf next-state)
+                   (not (smoke-dying-state? (-> pf next-state name)))
+                   (nonzero? (-> pf draw))
+                   (-> pf draw)
+                   (logtest? (-> pf draw status) (draw-control-status on-screen))
+                   )
+          (let ((d (vector-vector-distance (-> pf root trans) (math-camera-pos))))
+            (when (< d (meters 60))
+              (let ((i (-> v n)))
+                (set! (-> v hs i) (process->handle pf))
+                (set! (-> v syms i) (-> pf type symbol))
+                (set! (-> v states i) (-> pf next-state name))
+                (set! (-> v dists i) d)
+                (set! (-> v n) (+ i 1))
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+  #f
+  )
+
+(defun smoke-vanish-step ()
+  "Once a frame: every unit kept last frame that is gone (its process freed) or inactive now is
+printed and counted, a fault unless it was dying; then the units on screen now are kept."
+  (let ((v *smoke-vanish*))
+    (dotimes (i (-> v n))
+      (let ((pr (the-as process-focusable (handle->process (-> v hs i)))))
+        (when (or (not pr) (focus-test? pr inactive))
+          (cond
+            ((and pr (-> pr next-state) (smoke-dying-state? (-> pr next-state name)))
+             (+! (-> v died) 1)
+             )
+            (else
+              (+! (-> v vanished) 1)
+              (format 0 "SMOKE vanish ~A (was ~A) ~M from the camera: ~A, frame ~D~%"
+                      (-> v syms i) (-> v states i) (-> v dists i)
+                      (if pr (-> pr next-state name) 'freed)
+                      (-> *display* real-clock frame-counter)
+                      )
+              )
+            )
+          )
+        )
+      )
+    (set! (-> v n) 0)
+    (iterate-process-tree *active-pool* smoke-vanish-one *null-kernel-context*)
+    (+! (-> v seen) (-> v n))
+    )
+  (none)
+  )
+
+;; ----------------------------------------------------------------------------
+;; The city's turrets at war (scenario 16)
+;; ----------------------------------------------------------------------------
+
+;; havenj2-obs.gc's (a level's code, not GAME's): the Krimzon Guard ship nearest a turret within
+;; 100 m during the war, #f for none; is a process a ship a turret fires at
+(define-extern hj2-cty-guard-turret-ship (function process-drawable process-focusable))
+(define-extern hj2-war-vehicle-red? (function process symbol))
+
+(deftype smoke-turrets (structure)
+  ((turrets      int32)    ;; turrets out now
+   (hostile      int32)    ;; frames of a popped-up turret with a red ship within 100 m
+   (hostile-jak  int32)    ;; frames of a popped-up turret with no red ship within 100 m (Jak then)
+   (shots        int32)    ;; frames of a turret's round in flight
+   (red-ships    int32)    ;; red ships out now
+   (most-red     int32)
+   (ships        int32)    ;; ships of both sides out now (h-hellcat, hj2-guard-bike)
+   (most-ships   int32)
+   (near         process)  ;; the turret nearest Jak
+   (near-d       float)
+   (rises        int32)    ;; turrets seen rising (idle to hostile)
+   (rises-ship   int32)    ;; of them, with a red ship within 100 m as they rise
+   (tn           int32)    ;; the turrets seen, their state last frame
+   (th           handle 16)
+   (tst          symbol 16)
+   )
+  )
+
+(define *smoke-turrets* (new 'static 'smoke-turrets))
+
+(defun smoke-turret-rise ((pp process))
+  "A turret's state against its state last frame: a turret going from idle to hostile is counted as
+a rise, with or without a red ship within 100 m (hj2-cty-guard-turret-ship) at that moment."
+  (let ((c *smoke-turrets*)
+        (st (if (-> pp next-state) (-> pp next-state name) #f))
+        (i -1)
+        )
+    (dotimes (k (-> c tn))
+      (if (= (handle->process (-> c th k)) pp)
+          (set! i k)
+          )
+      )
+    (when (and (< i 0) (< (-> c tn) 16))
+      (set! i (-> c tn))
+      (set! (-> c th i) (process->handle pp))
+      (set! (-> c tst i) st)
+      (+! (-> c tn) 1)
+      )
+    (when (>= i 0)
+      (when (and (= st 'hostile) (!= (-> c tst i) 'hostile))
+        (+! (-> c rises) 1)
+        (if (hj2-cty-guard-turret-ship (the-as process-drawable pp))
+            (+! (-> c rises-ship) 1)
+            (format 0 "SMOKE turret rose with no red ship within 100 m, Jak at ~M~%"
+                    (vector-vector-distance (-> (the-as process-drawable pp) root trans) (target-pos 0)))
+            )
+        )
+      (set! (-> c tst i) st)
+      )
+    )
+  (none)
+  )
+
+(defun smoke-turret-one ((p process-tree))
+  "iterate-process-tree callback: count a turret, popped up or not and why, a turret's round, a ship
+of the war."
+  (when (type? p process)
+    (let* ((pp (the-as process p))
+           (sym (-> pp type symbol))
+           (c *smoke-turrets*)
+           )
+      (cond
+        ((= sym 'hj2-cty-guard-turret)
+         (+! (-> c turrets) 1)
+         (smoke-turret-rise pp)
+         (let ((d (vector-vector-distance (-> (the-as process-drawable pp) root trans) (target-pos 0))))
+           (when (or (not (-> c near)) (< d (-> c near-d)))
+             (set! (-> c near) pp)
+             (set! (-> c near-d) d)
+             )
+           )
+         (when (and (-> pp next-state) (= (-> pp next-state name) 'hostile))
+           (if (hj2-cty-guard-turret-ship (the-as process-drawable pp))
+               (+! (-> c hostile) 1)
+               (+! (-> c hostile-jak) 1)
+               )
+           )
+         )
+        ((= sym 'guard-shot)
+         (let ((from (the-as process (ppointer->process (-> pp parent)))))
+           (if (and from (= (-> from type symbol) 'hj2-cty-guard-turret))
+               (+! (-> c shots) 1)
+               )
+           )
+         )
+        ((and (or (= sym 'h-hellcat) (= sym 'hj2-guard-bike))
+              (not (focus-test? (the-as process-focusable pp) inactive dead))
+              )
+         (+! (-> c ships) 1)
+         (if (hj2-war-vehicle-red? pp)
+             (+! (-> c red-ships) 1)
+             )
+         )
+        )
+      )
+    )
+  #f
+  )
+
+(defun smoke-turret-count ()
+  "Count the turrets, their reasons to be up, their rounds and the ships, this frame."
+  (let ((c *smoke-turrets*))
+    (set! (-> c turrets) 0)
+    (set! (-> c red-ships) 0)
+    (set! (-> c ships) 0)
+    (set! (-> c near) #f)
+    (iterate-process-tree *active-pool* smoke-turret-one *null-kernel-context*)
+    (set! (-> c most-red) (max (-> c most-red) (-> c red-ships)))
+    (set! (-> c most-ships) (max (-> c most-ships) (-> c ships)))
+    )
+  (none)
+  )
+
+;; ----------------------------------------------------------------------------
+;; Pad taps, and Jak hanging on a Breath of Peace ship (scenario 17)
+;; ----------------------------------------------------------------------------
+
+;; the stock pad read, kept across the reloads of this file
+(define-perm *smoke-cpad-stock* (function cpad-info cpad-info) cpad-get-data)
+(define *smoke-tap* 0)        ;; the buttons pressed by smoke-tap
+(define *smoke-tap-left* 0)   ;; for how many more pad reads
+
+(defun smoke-cpad-get-data ((pad cpad-info))
+  "The stock pad read, then pad 0 gets the buttons of smoke-tap while it lasts."
+  (*smoke-cpad-stock* pad)
+  (when (and (zero? (-> pad number)) (> *smoke-tap-left* 0))
+    (+! *smoke-tap-left* -1)
+    (set! (-> pad valid) (the-as uint 0))
+    (set! (-> pad status) (the-as uint #x73))
+    (set! (-> pad button0) (the-as uint (logior (the-as int (-> pad button0)) *smoke-tap*)))
+    )
+  pad
+  )
+
+(set! cpad-get-data smoke-cpad-get-data)
+
+(defun smoke-tap ((b pad-buttons) (frames int))
+  "Press b on pad 0 for frames pad reads."
+  (set! *smoke-tap* (the-as int b))
+  (set! *smoke-tap-left* frames)
+  0
+  )
+
+(defun smoke-alert-level ()
+  "The city squad's alert level (smoke-print-alert's raw read), 0 without the squad."
+  (if (and *ff-squad-control* (nonzero? *ff-squad-control*))
+      (the int (-> (the-as (pointer uint8) (+ (the-as int *ff-squad-control*) 13)) 0))
+      0
+      )
+  )
+
+(defun smoke-near-ship-one ((p process-tree))
+  "iterate-process-tree callback: keep in *smoke-patrol* the blue Hellcat of Breath of Peace nearest
+Jak (its pilot aboard)."
+  (when (and (type? p process)
+             (= (-> (the-as process p) type symbol) 'mod-haven-city-breath-of-peace-hellcat)
+             (not (focus-test? (the-as process-focusable p) inactive dead))
+             (= (pki-ship-side (the-as process p)) PKI_SIDE_FF)
+             (ppointer->process (-> (the-as process p) child))
+             )
+    (let ((d (vector-vector-distance (-> (the-as process-drawable p) root trans) (target-pos 0)))
+          (c *smoke-patrol*)
+          )
+      (when (or (not (-> c near)) (< d (-> c near-dist)))
+        (set! (-> c near) (the-as process p))
+        (set! (-> c near-dist) d)
+        )
+      )
+    )
+  #f
+  )
+
+(defun smoke-near-blue-hellcat ()
+  "The blue Hellcat of Breath of Peace nearest Jak, flown by its pilot, or #f."
+  (set! (-> *smoke-patrol* near) #f)
+  (iterate-process-tree *active-pool* smoke-near-ship-one *null-kernel-context*)
+  (-> *smoke-patrol* near)
+  )
+
+;; ----------------------------------------------------------------------------
+;; The gun's auto-aim on each side (scenario 19)
+;; ----------------------------------------------------------------------------
+
+;; per kind (0 guards of Jak's side, 1 guards of the other side, 2 ships of Jak's side, 3 ships of the
+;; other side): how many were seen, how many the gun's target search skips (search-info-flag abort)
+(deftype smoke-aim (structure)
+  ((seen     int32 4)
+   (skipped  int32 4)
+   (war?     symbol)   ;; New Dawn's war (hj2-war-guard-side, hj2-war-vehicle-red?), else Breath of Peace
+   )
+  )
+
+(define *smoke-aim* (new 'static 'smoke-aim))
+
+(defun smoke-aim-one ((p process-tree))
+  "iterate-process-tree callback: a guard or a ship out, counted by side and by whether the gun's
+target search skips it."
+  (when (and (type? p process-focusable) (not (focus-test? (the-as process-focusable p) inactive dead)))
+    (let* ((pf (the-as process-focusable p))
+           (sym (-> pf type symbol))
+           (c *smoke-aim*)
+           (ship? (or (= sym 'h-hellcat) (= sym 'hj2-guard-bike)
+                      (= sym 'mod-haven-city-breath-of-peace-hellcat) (= sym 'mod-haven-city-breath-of-peace-bike)
+                      )
+                  )
+           (kind (cond
+                   ((= sym 'crimson-guard)
+                    (if (-> c war?)
+                        (case (hj2-war-guard-side pf)
+                          ((HJ2_SIDE_FF) 0)
+                          ((HJ2_SIDE_KG) 1)
+                          (else -1)
+                          )
+                        (case (pki-guard-side pf)
+                          ((PKI_SIDE_FF) 0)
+                          ((PKI_SIDE_KG) 1)
+                          (else -1)
+                          )
+                        )
+                    )
+                   ((and ship? (-> c war?))
+                    (if (hj2-war-vehicle-red? pf) 3 2)
+                    )
+                   (ship?
+                    (case (pki-ship-side pf)
+                      ((PKI_SIDE_FF) 2)
+                      ((PKI_SIDE_KG) 3)
+                      (else -1)
+                      )
+                    )
+                   (else
+                     -1
+                     )
+                   )
+                 )
+           )
+      (when (>= kind 0)
+        (+! (-> c seen kind) 1)
+        (if (logtest? (get-search-info-flag pf) (search-info-flag abort))
+            (+! (-> c skipped kind) 1)
+            )
+        )
+      )
+    )
+  #f
+  )
+
+(defbehavior smoke-aim-run process ((war? symbol) (tag string))
+  "Count the guards and ships for 20 s (once a second), then print and check: the gun skips every
+one of Jak's side, none of the other."
+  (let ((c *smoke-aim*))
+    (set! (-> c war?) war?)
+    (dotimes (i 4)
+      (set! (-> c seen i) 0)
+      (set! (-> c skipped i) 0)
+      )
+    (dotimes (k 20)
+      (iterate-process-tree *active-pool* smoke-aim-one *null-kernel-context*)
+      (smoke-wait 1.0)
+      )
+    ;; (format takes 8 arguments at most)
+    (format 0 "SMOKE ~S auto-aim skips guards: Jak's ~D/~D, the other side's ~D/~D~%"
+            tag (-> c skipped 0) (-> c seen 0) (-> c skipped 1) (-> c seen 1))
+    (format 0 "SMOKE ~S auto-aim skips ships: Jak's ~D/~D, the other side's ~D/~D~%"
+            tag (-> c skipped 2) (-> c seen 2) (-> c skipped 3) (-> c seen 3))
+    (smoke-check "guards of both sides seen" (and (> (-> c seen 0) 0) (> (-> c seen 1) 0)))
+    (smoke-check "the gun skips every guard of Jak's side" (= (-> c skipped 0) (-> c seen 0)))
+    (smoke-check "the gun aims at the other side's guards" (zero? (-> c skipped 1)))
+    (smoke-check "the gun skips every ship of Jak's side" (= (-> c skipped 2) (-> c seen 2)))
+    (smoke-check "the gun aims at the other side's ships" (zero? (-> c skipped 3)))
+    )
+  (none)
+  )
+
+;; ----------------------------------------------------------------------------
+;; The war's crowd (scenario 20)
+;; ----------------------------------------------------------------------------
+
+;; counts of the units out now, and their sums and highs over the samples: 0 blue guards, 1 red and
+;; yellow guards, 2 citizens, 3 ground vehicles, 4 ships (Hellcats, guard bikes), 5 jetpack guards
+(deftype smoke-crowd (structure)
+  ((now      int32 6)
+   (sum      int32 6)
+   (most     int32 6)
+   (samples  int32)
+   (citizen-t type)
+   (vehicle-t type)
+   )
+  )
+
+(define *smoke-crowd* (new 'static 'smoke-crowd))
+
+(defun smoke-crowd-one ((p process-tree))
+  "iterate-process-tree callback: count one unit out by kind (smoke-crowd)."
+  (let ((c *smoke-crowd*))
+    (when (and (type? p process-focusable) (not (focus-test? (the-as process-focusable p) inactive dead)))
+      (let* ((pf (the-as process-focusable p))
+             (sym (-> pf type symbol))
+             (kind (cond
+                     ((= sym 'crimson-guard)
+                      (if (= (hj2-war-guard-side pf) HJ2_SIDE_FF) 0 1)
+                      )
+                     ((or (= sym 'h-hellcat) (= sym 'hj2-guard-bike))
+                      4
+                      )
+                     ((= sym 'flying-turret)
+                      5
+                      )
+                     ((and (-> c citizen-t) (type? pf (-> c citizen-t)))
+                      2
+                      )
+                     ((and (-> c vehicle-t) (type? pf (-> c vehicle-t)))
+                      3
+                      )
+                     (else
+                       -1
+                       )
+                     )
+                   )
+             )
+        (if (>= kind 0)
+            (+! (-> c now kind) 1)
+            )
+        )
+      )
+    )
+  #f
+  )
+
+(defbehavior smoke-crowd-run process ((secs float))
+  "Count the units out once a second for secs seconds, then print the average and the most of each
+kind."
+  (let ((c *smoke-crowd*))
+    (set! (-> c citizen-t) (smoke-type-named 'citizen))
+    (set! (-> c vehicle-t) (smoke-type-named 'vehicle))
+    (set! (-> c samples) 0)
+    (dotimes (k 6)
+      (set! (-> c sum k) 0)
+      (set! (-> c most k) 0)
+      )
+    (dotimes (n (the int secs))
+      (dotimes (k 6)
+        (set! (-> c now k) 0)
+        )
+      (iterate-process-tree *active-pool* smoke-crowd-one *null-kernel-context*)
+      (dotimes (k 6)
+        (+! (-> c sum k) (-> c now k))
+        (set! (-> c most k) (max (-> c most k) (-> c now k)))
+        )
+      (+! (-> c samples) 1)
+      (smoke-wait 1.0)
+      )
+    (let ((n (the float (max 1 (-> c samples)))))
+      (format 0 "SMOKE crowd average: blue guards ~,,1f, red and yellow guards ~,,1f, citizens ~,,1f~%"
+              (/ (the float (-> c sum 0)) n) (/ (the float (-> c sum 1)) n) (/ (the float (-> c sum 2)) n))
+      (format 0 "SMOKE crowd average: ground vehicles ~,,1f, ships ~,,1f, jetpack guards ~,,1f~%"
+              (/ (the float (-> c sum 3)) n) (/ (the float (-> c sum 4)) n) (/ (the float (-> c sum 5)) n))
+      (format 0 "SMOKE crowd most: blue guards ~D, red and yellow guards ~D, citizens ~D, ground vehicles ~D, ships ~D, jetpack guards ~D~%"
+              (-> c most 0) (-> c most 1) (-> c most 2) (-> c most 3) (-> c most 4) (-> c most 5))
+      )
+    )
+  (none)
+  )
+
+;; ----------------------------------------------------------------------------
 ;; The scenarios
 ;; ----------------------------------------------------------------------------
 
@@ -1706,6 +2200,241 @@ districts around him load and the ones he left unload as when he flies between t
          )
        )
      (mod-haven-city-breath-of-peace-set-enabled #f)
+     )
+    ((15)
+     ;; bop-vanish: Breath of Peace on (its defaults, the busier streets among them) in the port: 60 s
+     ;; with Jak standing, then 40 s with Jak carried at a run's pace (8 m/s) toward the industrial
+     ;; section. Every citizen, guard or vehicle drawn on screen within 60 m of the camera that is gone
+     ;; or inactive the next frame without dying is printed (SMOKE vanish ...) and counted
+     ((-> *mod-haven-city-breath-of-peace-menu* entries 0 on-confirm))
+     (smoke-invulnerable #t)
+     (smoke-step "ctyport-start")
+     (start 'play (get-continue-by-name *game-info* "ctyport-start"))
+     (smoke-wait 25.0)
+     (smoke-vanish-reset)
+     (smoke-step "60 s standing")
+     (let ((t0 (-> *display* real-clock frame-counter)))
+       (while (< (- (-> *display* real-clock frame-counter) t0) (seconds 60))
+         (smoke-vanish-step)
+         (smoke-frame)
+         )
+       )
+     (let ((v *smoke-vanish*))
+       (format 0 "SMOKE standing: unit-frames on screen ~D, vanished ~D, died ~D~%" (-> v seen) (-> v vanished) (-> v died))
+       (smoke-check "units seen on screen" (> (-> v seen) 0))
+       (smoke-check "no unit vanished on screen with Jak standing" (zero? (-> v vanished)))
+       )
+     (smoke-shot "bop-crowd")
+     (smoke-vanish-reset)
+     (smoke-step "40 s running toward ctyinda-start")
+     (let ((cont (get-continue-by-name *game-info* "ctyinda-start"))
+           (from (new 'stack-no-clear 'vector))
+           (pos (new 'stack-no-clear 'vector))
+           (t0 (-> *display* real-clock frame-counter))
+           )
+       (when (and cont *target*)
+         (vector-copy! from (-> *target* control trans))
+         (let ((len (vector-vector-distance from (-> cont trans))))
+           (while (< (- (-> *display* real-clock frame-counter) t0) (seconds 40))
+             (let ((k (fmin 1.0 (/ (* (meters 8) (/ (the float (- (-> *display* real-clock frame-counter) t0)) 300.0)) len))))
+               (vector-lerp! pos from (-> cont trans) k)
+               (+! (-> pos y) (meters 2))
+               (move-to-point! (-> *target* control) pos)
+               )
+             (smoke-vanish-step)
+             (smoke-frame)
+             )
+           )
+         )
+       )
+     (let ((v *smoke-vanish*))
+       (format 0 "SMOKE running: unit-frames on screen ~D, vanished ~D, died ~D~%" (-> v seen) (-> v vanished) (-> v died))
+       )
+     (mod-haven-city-breath-of-peace-set-enabled #f)
+     )
+    ((16)
+     ;; war-turrets: the war on, Jak set down 12 m from the turret nearest the industrial section's
+     ;; start (the port has none; Jak 2 put them in the industrial sections, the slums, Genc and the
+     ;; stadium's street); the red
+     ;; ships come for him (hj2-war-vehicle-may-hunt-jak?), so near the turret, which pops up and fires
+     ;; at them, never at Jak (no turret up without a red ship within 100 m); ships of the war counted
+     (smoke-go #t "hj2-ctyinda-start" 25.0)
+     (let ((c *smoke-turrets*))
+       (set! (-> c hostile) 0)
+       (set! (-> c hostile-jak) 0)
+       (set! (-> c shots) 0)
+       (set! (-> c most-red) 0)
+       (set! (-> c most-ships) 0)
+       (set! (-> c rises) 0)
+       (set! (-> c rises-ship) 0)
+       (set! (-> c tn) 0)
+       (smoke-turret-count)
+       (format 0 "SMOKE turrets out ~D, the nearest at ~M~%" (-> c turrets) (-> c near-d))
+       (smoke-check "a turret out" (-> c near))
+       (when (and (-> c near) *target*)
+         (smoke-step "Jak by the turret")
+         ;; 10 m from it toward the start, Jak's street: clear of the walls
+         (let* ((tpos (-> (the-as process-drawable (-> c near)) root trans))
+                (dir (vector-! (new 'stack-no-clear 'vector) (-> *target* control trans) tpos))
+                (pos (new 'stack-no-clear 'vector))
+                )
+           (set! (-> dir y) 0.0)
+           (vector-normalize! dir (meters 10))
+           (vector+! pos tpos dir)
+           (+! (-> pos y) (meters 2))
+           (move-to-point! (-> *target* control) pos)
+           )
+         )
+       (let ((t0 (-> *display* real-clock frame-counter))
+             (shot? #f)
+             )
+         (while (< (- (-> *display* real-clock frame-counter) t0) (seconds 120))
+           (smoke-turret-count)
+           (when (and (not shot?) (> (-> c shots) 0))
+             (smoke-wait 0.3)
+             (smoke-shot "turret-vs-ship")
+             (set! shot? #t)
+             )
+           (smoke-frame)
+           )
+         )
+       (format 0 "SMOKE frames: turret up with a red ship within 100 m ~D, without ~D, turret rounds ~D; ships at most ~D (red ~D)~%"
+               (-> c hostile) (-> c hostile-jak) (-> c shots) (-> c most-ships) (-> c most-red))
+       (format 0 "SMOKE turrets rose ~D times, ~D with a red ship within 100 m~%" (-> c rises) (-> c rises-ship))
+       (smoke-check "ships of both sides out" (and (> (-> c most-ships) (-> c most-red)) (> (-> c most-red) 0)))
+       (smoke-check "a turret popped up for a red ship" (> (-> c hostile) 0))
+       (smoke-check "the turrets fired" (> (-> c shots) 0))
+       ;; a turret stays up for its ship to 120 m and while it sinks: only a rise tells why it rose
+       (smoke-check "every turret rose for a red ship, none for Jak" (= (-> c rises) (-> c rises-ship)))
+       )
+     (mod-jak2-haven-city-set-war #f)
+     )
+    ((17)
+     ;; bop-hang: Breath of Peace on (its defaults: patrols and the alert on); Jak put 3 m beside a
+     ;; flying blue Hellcat, 1 m below its root (where Jak 3 takes a car at once), and triangle tapped:
+     ;; he hangs on its edge instead (edge-grab, not pilot). Triangle again: he takes it, the pilot
+     ;; thrown off, and the alert goes to its maximum (4), the guards on Jak
+     ((-> *mod-haven-city-breath-of-peace-menu* entries 0 on-confirm))
+     (smoke-invulnerable #t)
+     (smoke-step "ctyport-start")
+     (start 'play (get-continue-by-name *game-info* "ctyport-start"))
+     (smoke-wait 25.0)
+     (let ((h (process->handle (smoke-near-blue-hellcat)))
+           (hang? #f)
+           (piloted-at-once? #f)
+           )
+       (format 0 "SMOKE blue Hellcat ~A at ~M~%" (handle->process h) (-> *smoke-patrol* near-dist))
+       (smoke-check "a blue Hellcat flies" (handle->process h))
+       (smoke-step "Jak beside the Hellcat, triangle")
+       (let ((t0 (-> *display* real-clock frame-counter))
+             (pos (new 'stack-no-clear 'vector))
+             )
+         (while (and (handle->process h)
+                     (not hang?)
+                     (not piloted-at-once?)
+                     (< (- (-> *display* real-clock frame-counter) t0) (seconds 6))
+                     )
+           (let ((ship (the-as process-drawable (handle->process h))))
+             (vector-copy! pos (-> ship root trans))
+             (+! (-> pos x) (meters 3))
+             (+! (-> pos y) (meters -1))
+             (move-to-point! (-> *target* control) pos)
+             )
+           ;; a tap every half second, once he stands beside it
+           (if (and (> (- (-> *display* real-clock frame-counter) t0) (seconds 0.5))
+                    (zero? (mod (the int (/ (the float (- (-> *display* real-clock frame-counter) t0)) 5.0)) 30))
+                    )
+               (smoke-tap (pad-buttons triangle) 2)
+               )
+           (smoke-frame)
+           (set! hang? (focus-test? *target* edge-grab))
+           (set! piloted-at-once? (focus-test? *target* pilot))
+           )
+         )
+       (format 0 "SMOKE after the first triangle: hanging ~A, piloting ~A, alert ~D~%" hang? piloted-at-once? (smoke-alert-level))
+       (smoke-check "Jak hangs on the Hellcat first" hang?)
+       (smoke-check "Jak didn't take it at once" (not piloted-at-once?))
+       (when hang?
+         ;; a GIF: Jak hanging, the second triangle, the ship taken
+         (smoke-rec-start "bop-hang")
+         (smoke-wait 1.5)
+         (smoke-step "triangle while hanging")
+         (smoke-tap (pad-buttons triangle) 2)
+         (smoke-wait 3.0)
+         (smoke-rec-stop)
+         (smoke-fleet-reset)
+         (smoke-print-alert "after the theft")
+         (format 0 "SMOKE after the second triangle: piloting ~A, alert ~D~%" (focus-test? *target* pilot) (smoke-alert-level))
+         (smoke-check "Jak took the Hellcat" (focus-test? *target* pilot))
+         (smoke-check "the theft raised the alert to 4" (= (smoke-alert-level) 4))
+         (let ((t0 (-> *display* real-clock frame-counter)))
+           (while (< (- (-> *display* real-clock frame-counter) t0) (seconds 10))
+             (smoke-fleet-count)
+             (smoke-frame)
+             )
+           )
+         (smoke-shot "bop-stolen")
+         ;; Jak flies where the ship was (the port's water, often): the guards on foot may be far
+         (format 0 "SMOKE 10 s later: guards on Jak at most ~D, rounds in flight from the blue ships ~D frames, alert ~D~%"
+                 (-> *smoke-fleet* most-on-jak) (-> *smoke-fleet* shots 0) (smoke-alert-level))
+         (smoke-check "the blue ships fire at Jak" (> (-> *smoke-fleet* shots 0) 0))
+         )
+       )
+     (mod-haven-city-breath-of-peace-set-enabled #f)
+     )
+    ((18)
+     ;; bop-praxis-alert: Breath of Peace on (the alert on by default); the Praxis invasion switched on
+     ;; from its menu entry turns Jak 2's alert off; switched off, the alert stays off
+     ((-> *mod-haven-city-breath-of-peace-menu* entries 0 on-confirm))
+     (smoke-check "the alert on by default" *mod-haven-city-breath-of-peace-alert*)
+     ;; the menu's fourth entry (Enabled, Peace, Alert, Praxis Invasion)
+     (let* ((i 3)
+            (found? (string= (-> *mod-haven-city-breath-of-peace-menu* entries i label) "Praxis Invasion"))
+            )
+       (smoke-check "the Praxis Invasion entry found" found?)
+       (when found?
+         ((-> *mod-haven-city-breath-of-peace-menu* entries i on-confirm))
+         (format 0 "SMOKE invasion ~A, alert ~A~%" *mod-praxis-kg-invasion* *mod-haven-city-breath-of-peace-alert*)
+         (smoke-check "the invasion on" *mod-praxis-kg-invasion*)
+         (smoke-check "the alert turned off with it" (not *mod-haven-city-breath-of-peace-alert*))
+         ((-> *mod-haven-city-breath-of-peace-menu* entries i on-confirm))
+         (smoke-check "the invasion off again, the alert still off" (and (not *mod-praxis-kg-invasion*) (not *mod-haven-city-breath-of-peace-alert*)))
+         )
+       )
+     (mod-haven-city-breath-of-peace-set-enabled #f)
+     )
+    ((19)
+     ;; no-aim: the gun's target search (get-search-info-flag) skips the units of Jak's side, the blue
+     ;; guards and ships, and still aims at the other side's: in Breath of Peace with the Praxis
+     ;; invasion, then in New Dawn's war
+     ((-> *mod-haven-city-breath-of-peace-menu* entries 0 on-confirm))
+     (mod-praxis-kg-invasion-set #t)
+     (smoke-invulnerable #t)
+     (smoke-step "ctyport-start")
+     (start 'play (get-continue-by-name *game-info* "ctyport-start"))
+     (smoke-wait 25.0)
+     (smoke-aim-run #f "Breath of Peace")
+     (mod-praxis-kg-invasion-set #f)
+     (mod-haven-city-breath-of-peace-set-enabled #f)
+     (smoke-go #t "hj2-ctyport-start" 25.0)
+     (smoke-aim-run #t "New Dawn war")
+     (mod-jak2-haven-city-set-war #f)
+     )
+    ((20)
+     ;; war-crowd: the war on, in the slums then at the port, 60 s each: how many guards of each side,
+     ;; citizens, ground vehicles, ships and jetpack guards are out at once (average, most)
+     (smoke-go #t "hj2-ctyslumb-fort" 25.0)
+     (smoke-step "slums, 60 s")
+     (smoke-crowd-run 60.0)
+     (smoke-check "citizens out during the war" (> (-> *smoke-crowd* most 2) 3))
+     (smoke-check "more than one ground vehicle of a type: over 6 at once" (> (-> *smoke-crowd* most 3) 6))
+     (smoke-shot "war-crowd-slums")
+     (smoke-move-jak "hj2-ctyport-start")
+     (smoke-wait 20.0)
+     (smoke-step "port, 60 s")
+     (smoke-crowd-run 60.0)
+     (smoke-shot "war-crowd-port")
+     (mod-jak2-haven-city-set-war #f)
      )
     )
   (smoke-invulnerable #f)

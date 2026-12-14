@@ -20,8 +20,12 @@ city, at any point of the story:
 - in a zone the two sides are all there is: no KG robot, spydroid, Metal Head or Wastelander comes
   out; outside the zones the city is Jak 3's;
 - Breath of Peace's guard ships fly for both sides: three red Hellcats and three red guard bikes
-  with a Krimzon Guard pilot, in the zones only, against its blue ones (the mod's guide, 10); no troop
-  transport flies;
+  with a Krimzon Guard pilot, in the zones only, against its blue ones (the mod's guide, 10). The red
+  ships attack the Freedom League's guards on the ground (and Jak), the blue ones the Krimzon Guard's;
+  no ship takes a citizen or another ship as its foe. No troop transport flies;
+- switching the invasion on switches Breath of Peace's alert off, so that the guards fight the
+  Krimzon Guard rather than Jak; it can be switched back on;
+- Jak's gun never aims by itself at a Freedom League guard or a blue ship (`pki-no-aim?`);
 - the citizens flee, and the Krimzon Guards attack them and Jak;
 - the fight music is Jak 2's music of the fight against Baron Praxis (Jak 2's `DANGER4.MUS`,
   `drill-baron.gc`'s `'danger4`) instead of Jak 3's `fight1`: copied from the player's Jak 2 disc to
@@ -120,7 +124,7 @@ answering like the stock code outside its own mode (the mod's guide, 10).
 
 | File | Hook | Purpose |
 |---|---|---|
-| `levels/city/traffic/citizen/guard.gc` | `pki-guard-skel-name`, `pki-guard-clips`, `pki-guard-type`, `pki-attacker-type`, `pki-guard-flags`, `pki-guard-activated`, `pki-kg?` | Look, clips, weapon (no tazer), attack-controller type 13, yellow = dark guard, enemy mask, no Breath of Peace alert raised by a Krimzon Guard |
+| `levels/city/traffic/citizen/guard.gc` | `pki-guard-skel-name`, `pki-guard-clips`, `pki-guard-type`, `pki-attacker-type`, `pki-guard-flags`, `pki-guard-activated`, `pki-kg?`, `pki-no-aim?` | Look, clips, weapon (no tazer), attack-controller type 13, yellow = dark guard, enemy mask, no Breath of Peace alert raised by a Krimzon Guard, no auto-aim at a Freedom League guard (Breath of Peace, and New Dawn's war) |
 | `levels/city/protect/flying-turret.gc` | `pki-turret-skel-name`, `pki-unit-scale`, `pki-attacker-type`, `pki-hover-animate`, `pki-hover-nozzle!`, `pki-hover-sees?` | The jetpack guards on the turret code, and their sight of an enemy jetpack above them |
 | `levels/city/common/kg-squad-member.gc` | `pki-hover-hatred` | The jetpack guards' targets: the other side's jetpacks first, then its guards; Jak for a red one |
 | `levels/city/common/guard-rifle.gc`, `guard-grenade.gc`, `guard-states.gc` | `pki-melee-ok?`, `pki-reload-speed`, `pki-reload-break-ok?` | Rifle butt for Jak only, faster reload, no same-frame state loop |
@@ -134,7 +138,7 @@ answering like the stock code outside its own mode (the mod's guide, 10).
 
 The faction praxis-kguard is attack-controller target type 13, free in Jak 3's table of 17 types;
 `pki-hatred-set!` (`pki-city.gc`) adds its three hatred entries. A red ship registers as type 13 too,
-with a callback that leaves the citizens out.
+a blue one as a rifle guard (4), each with a callback that leaves the citizens and the ships out.
 
 ## 6. Tests
 

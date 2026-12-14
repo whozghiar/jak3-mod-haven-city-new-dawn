@@ -186,6 +186,29 @@
   #t
   )
 
+;; og:haven-city-breath-of-peace added: Breath of Peace's guard ships make Jak hang on first
+;; (pc/features/haven-city-breath-of-peace-menu.gc, GAME)
+(define-extern *mod-haven-city-breath-of-peace-hellcats* symbol)
+(define-extern mod-haven-city-breath-of-peace-city? (function symbol))
+
+;; og:haven-city-breath-of-peace added
+(defun mod-haven-city-breath-of-peace-hang-first? ((this vehicle))
+  "Does Jak hang on the vehicle this before he can take it? #t for a guard ship of Breath of Peace's
+patrols (a Hellcat or a guard bike: traffic types guard-car, guard-bike) still flown by its pilot,
+while the patrols are on in Jak 3's city and Jak isn't hanging on it yet: Triangle near it makes him
+grab its edge (Jak 3's pilot-edge-grab, as on a car flying above him), and Triangle again while he
+hangs throws the pilot off and takes it. #f for every other vehicle (stock: Jak takes it at once
+when he is near its height). No side effects."
+  (and *mod-haven-city-breath-of-peace-hellcats*
+       (mod-haven-city-breath-of-peace-city?)
+       (or (= (-> this info object-type) (traffic-type guard-car))
+           (= (-> this info object-type) (traffic-type guard-bike))
+           )
+       (logtest? (vehicle-flag ai-driving) (-> this v-flags))
+       (not (logtest? (vehicle-flag player-edge-grabbing) (-> this v-flags)))
+       )
+  )
+
 (defmethod vehicle-method-129 ((this vehicle))
   (when (< (-> this player-dist2) (square 102400.0))
     (let ((s5-0 (new 'stack-no-clear 'mystery-vehicle-type0)))
@@ -248,14 +271,23 @@
             0
             )
           (when s2-0
-            (when (and (or (< -14336.0 (-> s5-0 floats 2)) (logtest? (-> this v-flags) (vehicle-flag player-edge-grabbing)))
+            ;; og:haven-city-breath-of-peace changed: a guard ship of Breath of Peace is never taken at
+            ;; once, only while Jak hangs on it (mod-haven-city-breath-of-peace-hang-first?)
+            (when (and (or (and (< -14336.0 (-> s5-0 floats 2)) (not (mod-haven-city-breath-of-peace-hang-first? this)))
+                           (logtest? (-> this v-flags) (vehicle-flag player-edge-grabbing))
+                           )
                        (not (logtest? (vehicle-flag no-hijack gun-dark-2-zero-g) (-> this v-flags)))
                        )
               (set! s4-1 #t)
               (set! (-> s5-0 floats 3) (* (-> this hit-points) (/ 40960.0 (sqrtf (-> s5-0 floats 1)))))
               )
+            ;; og:haven-city-breath-of-peace changed: Jak grabs a Breath of Peace guard ship's edge from
+            ;; any height the check accepts, not only from more than 5.5 m below its root, where Jak 3
+            ;; stops taking a car at once (mod-haven-city-breath-of-peace-hang-first?)
             (when (and (not s4-1)
-                       (and (< (-> s5-0 floats 2) -8192.0) (not (logtest? (-> *target* focus-status) (focus-status edge-grab))))
+                       (and (or (< (-> s5-0 floats 2) -8192.0) (mod-haven-city-breath-of-peace-hang-first? this))
+                            (not (logtest? (-> *target* focus-status) (focus-status edge-grab)))
+                            )
                        )
               (matrix-4x4-inverse! (-> s5-0 mat 2) (-> s5-0 mat 1))
               (vector-matrix*! (-> s5-0 mat 0 rvec) (-> s5-0 mat 0 uvec) (-> s5-0 mat 2))

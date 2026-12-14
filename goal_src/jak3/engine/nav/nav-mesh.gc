@@ -5,6 +5,10 @@
 ;; name in dgo: nav-mesh
 ;; dgos: GAME
 
+;; og:jak2-haven-city added: the user count of a nav mesh of Jak 2's city (GAME, defined after this file;
+;; called only while a level logs in)
+(define-extern hj2-nav-max-users (function int int))
+
 ;; DECOMP BEGINS
 
 (rlet ((vf0 :class vf) (vf4 :class vf) (vf5 :class vf) (vf6 :class vf))
@@ -804,6 +808,9 @@
     (set! (-> s5-0 word00)
           (res-lump-value arg0 'nav-max-users int :default (the-as uint128 64) :time -1000000000.0)
           )
+    ;; og:jak2-haven-city added: more users on the nav meshes of Jak 2's city districts (the war's
+    ;; crowds; hj2-nav-max-users, pc/features/jak2-haven-city-world.gc)
+    (set! (-> s5-0 word00) (hj2-nav-max-users (the-as int (-> s5-0 word00))))
     (set! (-> this user-list) (new 'loading-level 'engine 'nav-engine (-> s5-0 word00) connection))
     (set! (-> this nav-control-array)
           (the-as (inline-array nav-control) (malloc 'loading-level (* 288 (-> s5-0 word00))))

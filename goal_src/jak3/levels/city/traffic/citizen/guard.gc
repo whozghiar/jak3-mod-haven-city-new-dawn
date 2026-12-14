@@ -24,6 +24,9 @@
 (define-extern pki-guard-clips (function process-drawable none))
 (define-extern pki-guard-type (function process int int))
 (define-extern pki-kg? (function process symbol))
+;; og:haven-city-breath-of-peace added: Jak's auto-aim skips the blue guards of Breath of Peace and of
+;; New Dawn's war (pc/features/praxis-kg-invasion.gc, GAME)
+(define-extern pki-no-aim? (function process symbol))
 
 ;; DECOMP BEGINS
 
@@ -368,6 +371,11 @@
   "Get search-info-flag for this process."
   (the-as search-info-flag (cond
                              ((not (-> *setting-control* user-current gun-target-guards?))
+                              1
+                              )
+                             ;; og:haven-city-breath-of-peace added: a blue guard, Jak's side, is no
+                             ;; auto-aim target (as with gun-target-guards? off)
+                             ((pki-no-aim? this)
                               1
                               )
                              ((and (-> this next-state) (let ((v1-5 (-> this next-state name)))

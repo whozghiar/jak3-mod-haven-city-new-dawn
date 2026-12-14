@@ -348,7 +348,7 @@ go-inactive. Returns nothing."
 ;; them as its own; havenj2's "models"), the guard bike in red (hj2-guard-bike-red) or its usual
 ;; blue. Out of the war, Jak 3's own Hellcat art and the blue guard bike. Defines
 ;; *hj2-hellcat-red-sg* and *hj2-hellcat-blue-sg* (Jak 3's skel-h-hellcat bounds and origin).
-;; At war they are rare (one Hellcat and one guard bike at most, hj2-guard-vehicle-caps), flown by a
+;; At war four Hellcats and four guard bikes fly (HJ2_WAR_AIR_VEHICLES, hj2-guard-vehicle-caps), flown by a
 ;; guard of their side (hj2-hellcat-pilot setup-lods: a red or yellow Krimzon Guard in a red one),
 ;; and each side's go after the other side ("War targets" below): a red one after the blue guards
 ;; and Jak, a blue one after the red and yellow guards, never Jak.
@@ -449,8 +449,9 @@ process id is odd (half of them). No side effects."
 ;; War targets: during the war mode, each side's guard vehicles go after the other side
 ;; ---------------------------------------------------------------------------------------------
 
-;; how many Hellcats, and how many guard bikes, fly at once during the war (rare)
-(defconstant HJ2_WAR_AIR_VEHICLES 1)
+;; how many Hellcats, and how many guard bikes, fly at once during the war (half of each red, half
+;; blue: hj2-war-vehicle-red?)
+(defconstant HJ2_WAR_AIR_VEHICLES 4)
 
 ;; how far a vehicle of the war looks for its targets
 (defconstant HJ2_WAR_VEHICLE_RANGE (meters 100))
@@ -802,6 +803,22 @@ effects: veh's flags and controller flags, p's target."
   )
 
 
+(defun hj2-war-ship-search-flag ((veh process) (stock search-info-flag))
+  "get-search-info-flag of the Hellcat and the guard bike (veh; stock: the flags process-focusable
+gives it, a guard's): abort for a blue (Freedom Fighters) one during the war, Jak's side, so the
+auto-aim of Jak's gun skips it (his shots still hit it when he aims by hand); stock otherwise, a red
+one of the war included. No side effects."
+  (if (and (hj2-war-jak2-on?) (not (hj2-war-vehicle-red? veh)))
+      (search-info-flag abort)
+      stock
+      )
+  )
+
+(defmethod get-search-info-flag ((this h-hellcat))
+  "Jak's auto-aim skips a blue Hellcat of the war (hj2-war-ship-search-flag)."
+  (hj2-war-ship-search-flag this (call-parent-method this))
+  )
+
 (defmethod init-collision! ((this h-hellcat))
   "Jak 2's hellcat collision, as Jak 3's own h-warf (same art) uses it."
   (let ((s5-0 (new 'process 'collide-shape-moving this (collide-list-enum usually-hit-by-player))))
@@ -1103,6 +1120,11 @@ the parameter count, arg2: the event, arg3: its parameters. Returns the event's 
   )
 
 
+(defmethod get-search-info-flag ((this hj2-guard-bike))
+  "Jak's auto-aim skips a blue guard bike of the war (hj2-war-ship-search-flag)."
+  (hj2-war-ship-search-flag this (call-parent-method this))
+  )
+
 (defmethod init-collision! ((this hj2-guard-bike))
   "Jak 2's guard bike collision (allocate-and-init-cshape there): its spheres, with Jak 3's prim id
    of the bikes' rider sphere (160, Jak 2's 96). Returns nothing; sets root."
@@ -1393,10 +1415,10 @@ Returns nothing."
 set every frame before the alert settings: guard type 5 (Hellcats) and 4 (guard bikes) get none
 while their Mods-menu toggle is off; with it on, the alert table's count up to HJ2_HELLCATS or
 HJ2_GUARD_BIKES while *mod-jak2-haven-city-alert* is on, else that number (Jak 3's table gives them
-none). During the war mode, where they fly in the two sides' colors (hj2-war-vehicle-red?), one of
-each at most (HJ2_WAR_AIR_VEHICLES): the war's ships are rare. Returns nothing. Side effects: the
-squad's guard type info."
-  (let ((alert *mod-jak2-haven-city-alert*)
+none). During the war mode, where they fly in the two sides' colors (hj2-war-vehicle-red?),
+HJ2_WAR_AIR_VEHICLES of each, whatever the alert (the war's alert stays at 0, whose table count
+would give none). Returns nothing. Side effects: the squad's guard type info."
+  (let ((alert (and *mod-jak2-haven-city-alert* (not (hj2-war-jak2-on?))))
         (hellcats (if (hj2-war-jak2-on?) HJ2_WAR_AIR_VEHICLES HJ2_HELLCATS))
         (bikes (if (hj2-war-jak2-on?) HJ2_WAR_AIR_VEHICLES HJ2_GUARD_BIKES))
         )

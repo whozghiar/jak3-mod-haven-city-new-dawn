@@ -88,6 +88,16 @@ hooks call into it only while this returns #t. No side effect."
     )
   )
 
+(defun mod-haven-city-breath-of-peace-theft-level ()
+  "The alert level a stolen guard ship raises (its pilot knocked off, vehicle-rider.gc): 4, the top
+level (the guards on foot and the ships hunt Jak), while Breath of Peace's alert is on in Jak 3's
+city; Jak 3's own 2 everywhere else. No side effects."
+  (if (and *mod-haven-city-breath-of-peace-alert* (mod-haven-city-breath-of-peace-city?))
+      4
+      2
+      )
+  )
+
 ;; ------------------------------------------------------------------------------------------------
 ;; Mods menu
 ;; ------------------------------------------------------------------------------------------------
@@ -164,14 +174,19 @@ praxis-kg-invasion.gc): checked while the zone is one, a confirm makes it one or
            )
       ;; the Praxis invasion: Jak 2's Krimzon Guard, on foot, with jetpacks and in red Hellcats and
       ;; guard bikes, fights the Freedom League in the conflict zones (praxis-kg-invasion.gc; switching
-      ;; it rebuilds Jak 3's city, if loaded, so that its units take their sides)
+      ;; it rebuilds Jak 3's city, if loaded, so that its units take their sides). Switching it on
+      ;; switches Jak 2's alert off (the war needs the guards on the Krimzon Guard, not on Jak); the
+      ;; alert can be switched back on afterwards.
       (new 'static 'popup-menu-flag :label "Praxis Invasion"
            :entry-disabled? (lambda () (not *mod-haven-city-breath-of-peace-enabled*))
            :is-toggled? (lambda () *mod-praxis-kg-invasion*)
            :on-confirm (lambda ()
-                         (if *mod-haven-city-breath-of-peace-enabled*
-                             (mod-praxis-kg-invasion-set (not *mod-praxis-kg-invasion*))
-                             )
+                         (when *mod-haven-city-breath-of-peace-enabled*
+                           (if (not *mod-praxis-kg-invasion*)
+                               (set! *mod-haven-city-breath-of-peace-alert* #f)
+                               )
+                           (mod-praxis-kg-invasion-set (not *mod-praxis-kg-invasion*))
+                           )
                          (none))
            )
       (new 'static 'popup-menu-submenu :label "Select conflict zones"

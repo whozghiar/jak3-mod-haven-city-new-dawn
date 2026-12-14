@@ -20,6 +20,10 @@
 ;; og:praxis-kg-invasion added: is this rider a Krimzon Guard (pc/features/praxis-kg-invasion.gc, GAME)
 (define-extern pki-kg? (function process symbol))
 
+;; og:haven-city-breath-of-peace added: the alert level a stolen guard ship raises
+;; (pc/features/haven-city-breath-of-peace-menu.gc, GAME)
+(define-extern mod-haven-city-breath-of-peace-theft-level (function int))
+
 ;; DECOMP BEGINS
 
 (deftype vehicle-rider (process-focusable)
@@ -152,9 +156,11 @@
        (vector-reset! (-> gp-0 velocity))
        (when (logtest? (-> self flags) (vehicle-rider-flag vr3))
          ;; og:praxis-kg-invasion changed: a Krimzon Guard pilot (Breath of Peace's red ships) raises no
-         ;; Freedom League alert
+         ;; Freedom League alert. og:haven-city-breath-of-peace changed: under Breath of Peace's alert,
+         ;; a stolen guard ship raises it to its top level (4: the guards and the ships hunt Jak),
+         ;; stock 2 everywhere else (mod-haven-city-breath-of-peace-theft-level)
          (if (not (pki-kg? self))
-             (squad-control-method-18 (-> self squad) 2 *target*)
+             (squad-control-method-18 (-> self squad) (mod-haven-city-breath-of-peace-theft-level) *target*)
              )
          (set! (-> gp-0 object-type) (traffic-type guard-a))
          )

@@ -168,9 +168,9 @@ scripts ([5](#5-loading-levels-like-jak-2)).
 | In game | Class | Notes |
 |---|---|---|
 | Palace gate | `hj2-palace-door` | Jak 3 has none. It really closes: the city is hidden in the lobby behind it |
-| Propaganda speakers | `hj2-propa` | The Baron's hologram and speeches; two hits break one. In French with the war off, the speakers say Torn's lines (the owner's own recordings, `custom_assets/jak3/ports/jak2-haven-city/voices/`) |
+| Propaganda speakers | `hj2-propa` | The Baron's hologram and speeches; two hits break one. In French, the speakers say Torn's lines, during the war too (the owner's own recordings, `custom_assets/jak3/ports/jak2-haven-city/voices/`) |
 | Neon signs | `havenj2-signs.gc` | Blink in random patterns like Jak 2's |
-| Anti-air turrets | `hj2-cty-guard-turret` | Rise when Jak drives within 100 m during an alert, or is Dark Jak or Light Jak within 100 m (war or not); fire; sink 120 m away or once he is neither. Always blue |
+| Anti-air turrets | `hj2-cty-guard-turret` | Out of the war: rise when Jak drives within 100 m during an alert, or is Dark Jak or Light Jak within 100 m; fire; sink 120 m away or once he is neither. During the war they are the Freedom League's: never for Jak, they rise for a Krimzon Guard ship within 100 m and fire at it, then at the next one in range. Always blue |
 | Street lamps | `hj2-ctyn-lamp` | Snap when Jak or a vehicle hits them |
 | Parked vehicles | `hj2-parking-spot` | 49 spots, each spawning a traffic vehicle |
 | Force-field walls | `hj2-security-wall` | Open: at the end of the game Jak owns every pass |
@@ -273,8 +273,11 @@ Jak could then reach a district that wasn't loaded and fall into the void. Two f
 1. **Swap at display time.** When a script asks to show a district that isn't loaded, the district
    takes the place of a hidden one.
 2. **The district guard.** A map of 25 m squares, generated from each district's ground, tells
-   which district is under Jak. If that district isn't shown, the guard shows or loads it. It also
-   loads, up to 60 m ahead, the district Jak is heading to.
+   which district is under Jak. If that district isn't shown, the guard shows it, or loads it after
+   0.3 s. It also shows the district Jak will be over in 1 s when it is already loaded, but it never
+   loads one ahead of him: loading ahead took the place of a district a script had just asked for
+   (the market loaded in place of the main town the palace plaza had asked for, the industrial
+   section in place of the slums), so the districts now load where Jak 2's scripts load them.
 
 Neither removes a level that a script asked for in the last 5 s. Earlier versions fought Jak 2's
 scripts and loaded districts back and forth.
@@ -288,6 +291,7 @@ ends with Jak's position and the frame:
 | `hj2: script shows <level>`, `hides <level>` | A script showed or hid one of the mod's levels |
 | `hj2: guard: under Jak <district> (<state>)` | The district under Jak changed, or its state |
 | `hj2: <district> wanted in place of <district>` | A fallback swapped two districts |
+| `hj2: district guard loads <district>` | Jak stood on a district that wasn't loaded: the guard loaded it |
 | `hj2: <level> waits for the renderer` | Once a second while the renderer lacks the level ([5.4](#54-drawing-a-level-before-jak-reaches-it)) |
 
 ### 5.4 Drawing a level before Jak reaches it
