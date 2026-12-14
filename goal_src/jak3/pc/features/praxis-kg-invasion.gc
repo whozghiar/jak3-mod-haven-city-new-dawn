@@ -172,9 +172,10 @@ return to the city). Returns nothing."
   "Switch the invasion on (on: #t) or off (#f) from the Mods menu; Jak 3's city, if loaded, follows
 at once. Nothing happens when the invasion is already so: a rebuild of the city with no change to
 make only kills its traffic (and one followed in the same frame by a warp inside the city left it
-empty, 2026-12-11). Returns nothing."
+empty, 2026-12-11). A change ends the city's alert (mod-haven-city-mode-changed!). Returns nothing."
   (when (!= (not on) (not *mod-praxis-kg-invasion*))
     (set! *mod-praxis-kg-invasion* on)
+    (mod-haven-city-mode-changed!)
     (pki-changed!)
     )
   (none)

@@ -530,9 +530,10 @@ Every Hellcat is Jak 2's model: `h-hellcat`, the Hellcat of Jak 2's city, draws 
 or, during the war, its side's color, never Jak 3's own Hellcat (`hellcat-ag`, another model). A
 build-actor model has no collision mesh and no shadow: `hj2-hellcat-skeleton` (`havenj2-traffic.gc`)
 takes them from Jak 3's `hellcat-ag`, loaded with havenj2 (same six joints, the mesh on joint 3), as
-the meshes Jak's hits and Jak himself collide with. Breath of Peace's Hellcat in Jak 3's city has
-none yet: `hellcat-ag` is not in `CTYPESA`, so `find-collision-meshes` finds nothing for it. Test
-`hellcat-look`: [the test notebook](haven_city_new_dawn_tests.md).
+the meshes Jak's hits and Jak himself collide with. Breath of Peace's Hellcat in Jak 3's city finds
+no mesh (`hellcat-ag` is not in `CTYPESA`): its sphere prims meet Jak instead
+(`mod-haven-city-breath-of-peace-spheres-hit-jak`, [the Breath of Peace guide](haven-city-breath-of-peace_readme.md)).
+Tests `hellcat-look` and `bop-hellcat-hit`: [the test notebook](haven_city_new_dawn_tests.md).
 
 ![Jak 2's Hellcat in blue, parked in Jak 2's port (test `hellcat-look`)](../../img/mod/nd-hellcat-blue.jpg)
 
@@ -815,6 +816,16 @@ the invasion is off. Switching one mode on switches the other off, and switching
 Jak is in Jak 2's world sends him to Jak 3's Freedom HQ (the continue `freehq-start`). Switching
 Breath of Peace on switches Peace and the alert on with it; switching it off switches every option
 off, the invasion too. Every mode is off at each boot.
+
+**A mode change ends the alert.** Every switch of New Dawn, its war, Breath of Peace, its alert system
+or the invasion calls `mod-haven-city-mode-changed!` (`haven-city-breath-of-peace-menu.gc`), which
+bumps `*mod-haven-city-mode-serial*`. The squad of the city loaded now sees the change at its next
+update and ends the alert, whichever system ran it: alarm, fight music, red minimap and hunters off,
+level 0, no ending phase. Jak 3's city does it in `mod-haven-city-breath-of-peace-mode-reset` (run by
+`mod-haven-city-breath-of-peace-update`), Jak 2's in havenj2's `ff-squad-control-method-45` (with
+`hj2-alarm-off`, as a change of `*mod-jak2-haven-city-alert*` already did). Without it an alert
+outlived its mode: Breath of Peace switched off mid-alert left Jak 3's own alert running at the same
+level (`ff-squad-control-method-45` takes the level as it finds it). Test `mode-reset`: [the test notebook](haven_city_new_dawn_tests.md).
 
 The entries' slugs are `haven-city-new-dawn-1` and `haven-city-new-dawn-2-breath-of-peace`: the Mods
 menu sorts its entries by slug with `string<=?`, which calls a string that is the start of another

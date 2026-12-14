@@ -1435,6 +1435,11 @@ Returns nothing."
 ;; *mod-jak2-haven-city-alert* as the squad last saw it (a change resets the alert)
 (define *hj2-alert-was-on* #f)
 
+;; the mode serial (mod-haven-city-mode-changed!, GAME) as the squad last saw it: a change resets
+;; the alert too
+(define-extern *mod-haven-city-mode-serial* int)
+(define *hj2-mode-seen* *mod-haven-city-mode-serial*)
+
 ;; Jak 3's ff-squad-control-method-45, as linked before this file (havenj2's DGO)
 (define *hj2-stock-ff-squad-alert* (method-of-type ff-squad-control ff-squad-control-method-45))
 
@@ -1786,14 +1791,15 @@ wanted-flash, the calling process's sound-mode setting, the alarm sound, events 
   )
 
 (defmethod ff-squad-control-method-45 ((this ff-squad-control))
-  "The squad's (this) alert update, every frame (its update). A change of *mod-jak2-haven-city-alert*
-resets the alert (hj2-alarm-off, level 0; off also drops the primary target, as havenj2 has none
-without it). Then the guard vehicles' caps (hj2-guard-vehicle-caps). On: Jak is the squad's primary
+  "The squad's (this) alert update, every frame (its update). A change of *mod-jak2-haven-city-alert*,
+or a mode switched from the Mods menu (*mod-haven-city-mode-serial*), resets the alert (hj2-alarm-off,
+level 0; alert off also drops the primary target, as havenj2 has none without it). Then the guard vehicles' caps (hj2-guard-vehicle-caps). On: Jak is the squad's primary
 target (what Jak 3's ctywide does through set-ff-primary-target), Dark Jak raises the alert to 2
 (Jak 2 raised it when he transformed: target-darkjak.gc there), and Jak 2's update runs
 (hj2-alert-update). Off: Jak 3's method-45. Returns nothing."
-  (when (!= *mod-jak2-haven-city-alert* *hj2-alert-was-on*)
+  (when (or (!= *mod-jak2-haven-city-alert* *hj2-alert-was-on*) (!= *mod-haven-city-mode-serial* *hj2-mode-seen*))
     (set! *hj2-alert-was-on* *mod-jak2-haven-city-alert*)
+    (set! *hj2-mode-seen* *mod-haven-city-mode-serial*)
     (hj2-alarm-off this)
     (set! (-> this alert-state level) (the-as uint 0))
     (logclear! (-> this alert-state flags) (squad-alert-flag alert-ending))

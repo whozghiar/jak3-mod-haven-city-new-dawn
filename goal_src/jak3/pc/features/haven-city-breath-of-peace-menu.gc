@@ -111,12 +111,28 @@ city; Jak 3's own 2 everywhere else. No side effects."
 (define-extern *mod-jak2-haven-city-enabled* symbol)
 (define-extern mod-jak2-haven-city-set-enabled (function symbol none))
 
+;; Bumped by every mode change (mod-haven-city-mode-changed!); each city compares it with the value it
+;; last saw, at its squad's update.
+(define *mod-haven-city-mode-serial* 0)
+
+(defun mod-haven-city-mode-changed! ()
+  "A mode was switched from the Mods menu: New Dawn, its war, Breath of Peace, its alert system or its
+Praxis invasion. The city loaded now ends its alert at its next squad update: level 0, the alarm, the
+fight music, the red minimap and the hunters stand down (Jak 3's city:
+mod-haven-city-breath-of-peace-mode-reset; Jak 2's: havenj2's ff-squad-control-method-45). Returns
+nothing. Side effect: *mod-haven-city-mode-serial*."
+  (+! *mod-haven-city-mode-serial* 1)
+  (none)
+  )
+
 (defun mod-haven-city-breath-of-peace-set-enabled ((on symbol))
   "Switch the mode on (on: #t) or off (#f): the Hellcat and guard bike patrols and the busier streets
 follow it. On also switches Peace and the alert on (the mode's defaults: no conflict in any district,
 Jak 2's alert system); off switches every option off, the Praxis invasion too (Jak 3's city, if
-loaded, is rebuilt without it). The city code follows the flags next frame. Returns nothing."
+loaded, is rebuilt without it). The city code follows the flags next frame, its alert ended
+(mod-haven-city-mode-changed!). Returns nothing."
   (set! *mod-haven-city-breath-of-peace-enabled* on)
+  (mod-haven-city-mode-changed!)
   (set! *mod-haven-city-breath-of-peace-hellcats* on)
   (set! *mod-haven-city-breath-of-peace-crowds* on)
   (set! *mod-haven-city-breath-of-peace-peace* on)
@@ -167,9 +183,11 @@ praxis-kg-invasion.gc): checked while the zone is one, a confirm makes it one or
            :entry-disabled? (lambda () (not *mod-haven-city-breath-of-peace-enabled*))
            :is-toggled? (lambda () *mod-haven-city-breath-of-peace-alert*)
            :on-confirm (lambda ()
-                         (if *mod-haven-city-breath-of-peace-enabled*
-                             (set! *mod-haven-city-breath-of-peace-alert* (not *mod-haven-city-breath-of-peace-alert*))
-                             )
+                         (when *mod-haven-city-breath-of-peace-enabled*
+                           (set! *mod-haven-city-breath-of-peace-alert* (not *mod-haven-city-breath-of-peace-alert*))
+                           ;; the other alert system takes over from level 0
+                           (mod-haven-city-mode-changed!)
+                           )
                          (none))
            )
       ;; the Praxis invasion: Jak 2's Krimzon Guard, on foot, with jetpacks and in red Hellcats and

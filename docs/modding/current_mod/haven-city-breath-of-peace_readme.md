@@ -100,6 +100,7 @@ method-45:
 | Raise | Civilian hit by a shot or explosion, or twice in melee (stock). Any attack on a guard (mod hook). Attack on a Hellcat: level 2. Kill escalation: 8 kills per level of civilians, guards and their vehicles. |
 | Hunt | Every frame of an active alert, each guard receives `'member-attacked` (Jak 3's own "angry at Jak" hatred switch) and each blue Hellcat and guard bike `'alert-begin`. A ship answers `'alert-begin` only while the alert is on: Jak 3's squad sends it alone (`ff-squad-control-method-47`) when a pilot is knocked off, which the guards ignore, so with the alert off the ships hunted a thief and the guards did not. |
 | End | After 30 s without offence the alert enters its ending phase: no new guard or Hellcat activates, and the hunters that lost Jak stand down (hatred reset, `'end-pursuit`, `'alert-end`), while those still in contact chase on, as Jak 2's guards did until they lost him: a guard within 60 m of Jak, a Hellcat or guard bike within 100 m (`mod-haven-city-breath-of-peace-in-contact?`). Three seconds after the last hunter stood down, the level drops to 0. Jak 2 waited for every guard to leave; Jak 3's denser patrols would keep that from ever happening, so only the hunters count. |
+| Mode change | A switch of Breath of Peace, its alert system, the invasion, New Dawn or its war ends the alert at once, whichever system ran it: `mod-haven-city-breath-of-peace-mode-reset` turns the alarm off (`mod-haven-city-breath-of-peace-alarm-off`) and sets level 0 when `*mod-haven-city-mode-serial*` moved ([New Dawn's guide](haven_city_new_dawn_readme.md)). |
 | Music | Jak 3's city battle track `fight1`, written each frame on the faction manager's own persistent key `'cty-faction-music`, so it never flickers back mid-alert. `city1` is restored at the end the way the game does it. |
 | HUD | `*game-info* wanted-flash`, which still drives the red minimap ring. |
 | Pool | While alerted, the guard pool is the alert's target count + 4 (traffic cap: 20 per type). |
@@ -117,7 +118,11 @@ vehicle type at all. The mode:
   `mod-haven-city-breath-of-peace-bike` on `h-bike-base` (Jak 3's own name `h-hellcat` stays New
   Dawn's: its Jak 2 city defines an `h-hellcat` of its own, and a type name has one layout). Its own
   copy of `vehicle-spawn` makes either one with `h-hellcat`'s vehicle type. The Hellcat has the
-  collision Jak 3's `h-warf` uses on the same art and `*h-hellcat-constants*`; the bike Jak 2's guard
+  collision Jak 3's `h-warf` uses on the same art and `*h-hellcat-constants*`. That collision's mesh
+  prim is the one meeting Jak (the constants' flag 8: `alloc-rbody-control!`, `vehicle.gc`), and it
+  finds no mesh (the build-actor model has none, Jak 3's `hellcat-ag` is not in `CTYPESA`), so
+  `mod-haven-city-breath-of-peace-spheres-hit-jak` gives the six spheres `vehicle-mesh` and Jak's
+  collide-with bits, as Jak 3's cars without flag 8 have: Jak, his blows and his shots hit it; the bike Jak 2's guard
   bike collision and a copy of Jak 3's `*h-bike-a-constants*` with Jak 2's guard bike settings
   (`guard-bike` object type). Each has Jak 2's front turret firing `guard-shot`;
 - draws Jak 2's models, made from the player's Jak 2 disc by master-dev's `mod_models`

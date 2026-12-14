@@ -28,6 +28,7 @@
 (define-extern *mod-haven-city-breath-of-peace-hellcats* symbol)
 (define-extern *mod-haven-city-breath-of-peace-crowds* symbol)
 (define-extern *mod-haven-city-breath-of-peace-enabled* symbol)
+(define-extern *mod-haven-city-mode-serial* int)
 (define-extern *mod-haven-city-breath-of-peace-peace-active* symbol)
 (define-extern *mod-haven-city-breath-of-peace-peace-alias* pair)
 (define-extern *mod-haven-city-breath-of-peace-city-aliases* (array symbol))
@@ -445,6 +446,23 @@
     (dotimes (i 29)
       (set! (-> this traffic object-type-info-array i killed-count) (the-as uint 0))
       )
+    )
+  (none)
+  )
+
+;; the mode serial (mod-haven-city-mode-changed!, GAME) as this city last saw it
+(define *mod-haven-city-breath-of-peace-mode-seen* *mod-haven-city-mode-serial*)
+
+(defun mod-haven-city-breath-of-peace-mode-reset ((this ff-squad-control))
+  "Once after a mode change from the Mods menu (*mod-haven-city-mode-serial* moved): the city's alert
+   back to normal, whichever system ran it (Breath of Peace's or Jak 3's): the alarm, fight music, red
+   minimap and hunters off (mod-haven-city-breath-of-peace-alarm-off), level 0, no ending phase.
+   Returns nothing. Side effects: this's alert state, *game-info* wanted-flash, the guards' pursuits."
+  (when (!= *mod-haven-city-breath-of-peace-mode-seen* *mod-haven-city-mode-serial*)
+    (set! *mod-haven-city-breath-of-peace-mode-seen* *mod-haven-city-mode-serial*)
+    (mod-haven-city-breath-of-peace-alarm-off this)
+    (set! (-> this alert-state level) (the-as uint 0))
+    (logclear! (-> this alert-state flags) (squad-alert-flag alert-ending))
     )
   (none)
   )
@@ -1313,16 +1331,40 @@ invasion, a target. No side effects."
   (none)
   )
 
+(defun mod-haven-city-breath-of-peace-spheres-hit-jak ((this vehicle))
+  "Let this vehicle's sphere prims meet Jak, his blows and his shots. With the rigid-body constants'
+   flag 8 (the Hellcat's), alloc-rbody-control! leaves Jak to the mesh prim alone (vehicle.gc), and
+   the Breath of Peace Hellcat's mesh prim has no mesh: its build-actor model has none, and Jak 3's
+   hellcat-ag, whose mesh New Dawn's Hellcat borrows in Jak 2's city, is not loaded in Jak 3's city.
+   The spheres then do what Jak 3's cars without flag 8 do. Call after alloc-rbody-control!.
+   Returns nothing. Side effects: the spheres' collide-as and collide-with."
+  (iterate-prims
+    (-> this root)
+    (lambda ((p collide-shape-prim))
+      ;; -1: a sphere (0 a group, 1 a mesh)
+      (when (= (-> p prim-core prim-type) -1)
+        (logior! (-> p prim-core collide-as) (collide-spec vehicle-mesh))
+        (logior! (-> p prim-core collide-with) (collide-spec jak player-list))
+        )
+      (none)
+      )
+    )
+  (none)
+  )
+
 (defmethod init-rbody-control! ((this mod-haven-city-breath-of-peace-hellcat))
   "Skeleton (bop-hellcat-blue-ag, or bop-hellcat-red-ag for a red ship of the invasion,
    pki-ship-pick-red?; in CTYPESA: the vehicle's level), Jak 3's stock Hellcat physics (same pilot
    stance and vehicle type as the city cars, so Jak can steal and fly it), the front turret, the
-   guard mark and side (mod-haven-city-breath-of-peace-guard-init). Returns nothing."
+   guard mark and side (mod-haven-city-breath-of-peace-guard-init), and spheres that meet Jak and his
+   attacks (mod-haven-city-breath-of-peace-spheres-hit-jak). Returns nothing."
   (let ((red? (pki-ship-pick-red? PKI_SHIP_HELLCAT)))
     (initialize-skeleton this (if red? *bop-hellcat-red-sg* *bop-hellcat-blue-sg*) (the-as pair 0))
     (set! (-> this pursuit red?) red?)
     )
   (alloc-rbody-control! this *h-hellcat-constants*)
+  ;; no collision mesh here: the spheres meet Jak and his attacks
+  (mod-haven-city-breath-of-peace-spheres-hit-jak this)
   ;; rider hands follow the hull (joint 3 "main"): the Hellcat has no steering wheel joints
   (set! (-> this rider-hand-joint-array 0) 3)
   (set! (-> this rider-hand-joint-array 1) 3)
@@ -1824,6 +1866,7 @@ this frame). Returns nothing."
   "Called at the end of ff-squad-control `update` (hook in ff-squad-control.gc), once per frame while
    the city traffic runs, after every stock write of the frame and before the traffic manager spawns:
    whatever is set here is what spawning sees."
+  (mod-haven-city-breath-of-peace-mode-reset this)
   (mod-haven-city-breath-of-peace-alert-counts this)
   (mod-haven-city-breath-of-peace-crowds-update this)
   (mod-haven-city-breath-of-peace-peace-update)

@@ -141,9 +141,10 @@ Returns nothing."
   )
 
 (defun mod-jak2-haven-city-set-war ((on symbol))
-  "Switch the war on (on: #t) or off (#f) from the Mods menu; the city loaded now follows at once.
-Returns nothing."
+  "Switch the war on (on: #t) or off (#f) from the Mods menu; the city loaded now follows at once, its
+alert ended (mod-haven-city-mode-changed!). Returns nothing."
   (set! *mod-jak2-haven-city-war* on)
+  (mod-haven-city-mode-changed!)
   (hj2-war-changed!)
   (none)
   )
