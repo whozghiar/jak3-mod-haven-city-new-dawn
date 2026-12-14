@@ -142,6 +142,12 @@ itself when the task matches:
    art group listed in a stock level's `.gd` must be pre-marked in `game.gp`. The exact lines
    are in the Lisp wiki,
    [Registering a new source file](../../../.agents/skills/goal-lisp/wiki/common.md#registering-a-new-source-file).
+4. **Mark the saves made in your own levels (Jak 3).** Every mod and the vanilla game share one
+   save folder, and a save whose continue point is in your levels can't load where your mod isn't
+   installed. Write your mark in the save's preview data and register it
+   (`goal_src/jak3/pc/features/mods-saves.gc`): the load screen of any other mod built on this base
+   greys such a save out, writes "Mod not installed" on it and refuses to load it. The vanilla game
+   still shows it as any other. How: the Lisp wiki, jak3, "Saves marked by a mod".
 
 ## 4. Iterate
 
