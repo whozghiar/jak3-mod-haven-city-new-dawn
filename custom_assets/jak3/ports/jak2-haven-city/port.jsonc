@@ -1356,28 +1356,28 @@
     "hj2-farthy": {"model": "hj2-farthy", "rip": "ctyport/mecha-daxter-lod0.glb", "prims": null, "collide": null},
     // Jak 2's Crimson Guard bike in the city's traffic (hj2-guard-bike, havenj2-traffic.gc; in
     // havenj2's "models"). Jak 3 has no crimson-bike art: rebuilt from a Jak 2 rip, joints kept
-    // (the turret turns joint 4). Primitives 11-13 and 14-17: the intact rear and front, 18-21: the
-    // body and seat (0-1 and 2-4: the broken rear and front, 5-7 and 8-10: the damaged ones; Jak 2
-    // swaps them with setup-masks, build-actor models have no mask table). The rip's primitives come
-    // effect by effect, and crimson-bike-lod0's seg-table (the decompiler's disassemble_data of
-    // crimson-bike-ag) puts the intact state, damage-seg-array index 0 (#x20, #x40), on effects 5
-    // and 4. Its collision is the class's
+    // (the turret turns joint 4). "segments" (mesh segment -> first and last primitive of the rip)
+    // gives each damage state of its front and rear the segment it has in Jak 2 (crimson-bike-lod0's
+    // seg-table, by the decompiler's disassemble_data of crimson-bike-ag), for setup-masks to show
+    // one by the hits taken: 1 and 2 broken, 3 and 4 dented, 5 and 6 intact; primitives 18-21, the
+    // body and seat, are in none and always drawn. Its collision is the class's
     // spheres. Two colors (recolor, on the three textures the mod's texture pack paints blue: the
     // rip is red without the pack, blue with it): hj2-guard-bike blue (the Freedom League's, and
     // the war's Freedom Fighters'), hj2-guard-bike-red (the war's Krimzon Guard)
-    "hj2-guard-bike": {"model": "hj2-guard-bike", "rip": "lwideb/crimson-bike-lod0.glb", "prims": [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21], "collide": null,
+    "hj2-guard-bike": {"model": "hj2-guard-bike", "rip": "lwideb/crimson-bike-lod0.glb", "segments": {"1": [2, 4], "2": [0, 1], "3": [8, 10], "4": [5, 7], "5": [14, 17], "6": [11, 13]}, "collide": null,
                        "recolor": {"hues": [-15, 15], "rotate": 217, "min_saturation": 0.3, "textures": ["kcbackjet01", "kcfrontend01", "kcfrontgard01"]}},
-    "hj2-guard-bike-red": {"model": "hj2-guard-bike-red", "rip": "lwideb/crimson-bike-lod0.glb", "prims": [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21], "collide": null,
+    "hj2-guard-bike-red": {"model": "hj2-guard-bike-red", "rip": "lwideb/crimson-bike-lod0.glb", "segments": {"1": [2, 4], "2": [0, 1], "3": [8, 10], "4": [5, 7], "5": [14, 17], "6": [11, 13]}, "collide": null,
                            "recolor": {"hues": [190, 250], "rotate": 143, "min_saturation": 0.3, "textures": ["kcbackjet01", "kcfrontend01", "kcfrontgard01"]}},
     // Jak 2's Hellcat in two colors (h-hellcat, havenj2-traffic.gc: the blue one in and out of the
     // war, the red one the war's Krimzon Guard's): its 6 joints are Jak 3's, recolored on the textures
-    // the mod's texture pack paints blue. Only its intact primitives, 46-88: the rip holds the three
-    // damage states of its four sections on top of each other (hellcat-lod0's seg-table: the intact
-    // ones, damage-seg-array index 0, are effects 8 to 11, the body 12 and 13), which Jak 2 swaps
-    // with setup-masks and a build-actor model can't
-    "hj2-hellcat-red": {"model": "hj2-hellcat-red", "rip": "lwidea/hellcat-lod0.glb", "prims": [46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88], "collide": null,
+    // the mod's texture pack paints blue. Its four sections' damage states in the segments
+    // they have in Jak 2 (hellcat-lod0's seg-table): 1-4 broken, 5-8 dented, 9-12 intact; the body,
+    // 72-88, always drawn
+    "hj2-hellcat-red": {"model": "hj2-hellcat-red", "rip": "lwidea/hellcat-lod0.glb", "segments": {"1": [17, 21], "2": [6, 11], "3": [12, 16], "4": [0, 5], "5": [40, 45], "6": [28, 33],
+                                      "7": [34, 39], "8": [22, 27], "9": [59, 65], "10": [66, 71], "11": [52, 58], "12": [46, 51]}, "collide": null,
                         "recolor": {"hues": [190, 250], "rotate": 143, "min_saturation": 0.3, "textures": ["backThing01", "dash01", "hood01", "jetTop01", "kcfrontend01", "stripe03", "wing01", "wing02"]}},
-    "hj2-hellcat-blue": {"model": "hj2-hellcat-blue", "rip": "lwidea/hellcat-lod0.glb", "prims": [46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88], "collide": null,
+    "hj2-hellcat-blue": {"model": "hj2-hellcat-blue", "rip": "lwidea/hellcat-lod0.glb", "segments": {"1": [17, 21], "2": [6, 11], "3": [12, 16], "4": [0, 5], "5": [40, 45], "6": [28, 33],
+                                      "7": [34, 39], "8": [22, 27], "9": [59, 65], "10": [66, 71], "11": [52, 58], "12": [46, 51]}, "collide": null,
                          "recolor": {"hues": [-25, 25], "rotate": 217, "min_saturation": 0.2, "textures": ["backThing01", "dash01", "hood01", "jetTop01", "kcfrontend01", "stripe03", "wing01", "wing02", "gauge01", "windshield01"]}},
     // The war mode (jak2-haven-city-war.gc, skelgroups there): no actor places these models, the
     // levels' "models" lists bring them (havenj2: all; the outer places: hj2-kg-red and

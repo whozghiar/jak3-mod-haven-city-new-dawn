@@ -1,5 +1,7 @@
 #include "build_actor.h"
 
+#include <algorithm>
+
 #include "common/log/log.h"
 #include "common/math/geometry.h"
 
@@ -462,7 +464,41 @@ void generate_merc_effects(DataObjectGenerator& gen, tfrag3::MercModel* mdl, int
   }
 }
 
+/*!
+ * The merc-ctrl's seg-table, an (array uint64): entry b is the mask of the effects of mesh segment b,
+ * which setup-masks hides when bit b of its mask is set. Returns its offset, or 0 (no table, every
+ * effect drawn) for a model without segments.
+ */
+size_t generate_seg_table(DataObjectGenerator& gen, const std::vector<u32>& effect_segments) {
+  std::vector<u64> table;
+  for (size_t effect = 0; effect < effect_segments.size(); effect++) {
+    for (u32 bit = 0; bit < 32; bit++) {
+      if (effect_segments[effect] & (1u << bit)) {
+        table.resize(std::max(table.size(), size_t(bit) + 1));
+        table[bit] |= u64(1) << effect;
+      }
+    }
+  }
+  if (table.empty()) {
+    return 0;
+  }
+  // the game keeps one bit per effect in 64-bit masks
+  ASSERT_MSG(effect_segments.size() <= 64, "too many effects for a segment table");
+  gen.align_to_basic();
+  gen.add_type_tag("array");
+  size_t result = gen.current_offset_bytes();
+  gen.add_word(table.size());  // 0 (length)
+  gen.add_word(table.size());  // 4 (allocated-length)
+  gen.add_type_tag("uint64");  // 8 (content-type)
+  for (u64 effects : table) {  // 12 (data)
+    gen.add_word(u32(effects));
+    gen.add_word(u32(effects >> 32));
+  }
+  return result;
+}
+
 size_t generate_dummy_merc_ctrl(DataObjectGenerator& gen, const ArtGroup& ag) {
+  const size_t seg_table = generate_seg_table(gen, ag.effect_segments);
   gen.align_to_basic();
   gen.add_type_tag("merc-ctrl");
   size_t result = gen.current_offset_bytes();
@@ -474,7 +510,10 @@ size_t generate_dummy_merc_ctrl(DataObjectGenerator& gen, const ArtGroup& ag) {
   gen.add_word(0);                                   // 12
   gen.add_symbol_link("#f");                         // 16 (res-lump)
   gen.add_word(joints);                              // 20 (num-joints)
-  gen.add_word(0x0);                                 // 24 (seg-table)
+  const int seg_table_word = gen.add_word(0x0);      // 24 (seg-table)
+  if (seg_table) {
+    gen.link_word_to_byte(seg_table_word, seg_table);
+  }
   gen.add_word(0x0);                                 // 28 (pad)
   gen.add_word(0x4185c8ac);                          // 32-160 (xyz-scale)
   gen.add_word(0xc780ff80);                          // 36 (st-magic)
@@ -587,6 +626,7 @@ bool run_build_actor(const std::string& mdl_name,
   MercExtractData extract_data;
   extract("test", extract_data, model, all_nodes, 0, 0, 0);
   ag.mdl = &extract_data.new_model;
+  ag.effect_segments = extract_data.effect_segments;
   // MercSwapData out;
   // merc_convert(out, extract_data);
   // Set up joints:

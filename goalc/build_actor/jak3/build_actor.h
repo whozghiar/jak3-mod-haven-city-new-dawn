@@ -190,6 +190,7 @@ struct ArtGroup : Art {
   std::vector<std::shared_ptr<ArtElement3>> elts;
   std::map<int, size_t> joint_map;
   tfrag3::MercModel* mdl;
+  std::vector<u32> effect_segments;  // MercExtractData's: each effect's mesh segments
 
   explicit ArtGroup(const std::string& file_name) {
     info.file_type = "art-group";

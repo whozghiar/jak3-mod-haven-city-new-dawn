@@ -24,6 +24,10 @@ The manifest (comments allowed):
         "level": "ctypesa",                    // the level whose .fr3 gets the mesh (optional)
         "mesh": "jak2/forresca/crimson-guard-lod0.glb",    // <game>/<rip folder>/<rip file>
         "prims": [4, 5, 6],                    // the mesh's primitives kept (optional: all)
+        "segments": {"1": [17, 21]},           // the mesh segments (optional): segment 1, its
+                                               // primitives 17 to 21 of the rip; the game hides one
+                                               // by its bit (setup-masks), as it swaps a vehicle's
+                                               // intact, dented and broken parts
         "skeleton": "jak3/ctypesa/crimson-guard-lod0.glb", // skeleton and clips from another rip
                                                // (same joint names and bind poses; optional)
         "padding": 2,                          // copies of the first clip before the others
@@ -261,16 +265,19 @@ def copy_skeleton(out: Writer, src: Glb) -> tuple[int, dict[int, int]]:
 
 def copy_mesh(out: Writer, src: Glb, mesh_node: int, keep: list[int] | None,
               joint_remap: np.ndarray | None, textures_from: dict[str, tuple[bytes, str]] | None,
-              recolor: dict | None = None, model: str = ""):
+              recolor: dict | None = None, model: str = "",
+              segments: dict | None = None):
     """Copy the skinned mesh of `src` onto node `mesh_node` of `out`.
 
     keep          primitive indices to keep (None: all)
     joint_remap   JOINTS_0 value map from `src`'s skin to `out`'s (None: unchanged)
     textures_from image name -> pixels replacing `src`'s image of that name
     recolor      the model's recolor rule (None: none); an image it changes is renamed
-                 <image>-<model>"""
+                 <image>-<model>
+    segments     segment bit -> [first, last] primitive of `src` (None: no segments)"""
     mesh = src.json["meshes"][0]
-    prims = mesh["primitives"] if keep is None else [mesh["primitives"][i] for i in keep]
+    keep = range(len(mesh["primitives"])) if keep is None else keep
+    prims = [mesh["primitives"][i] for i in keep]
     attr_map: dict[tuple[str, int], int] = {}
     image_map: dict[int, int] = {}
     texture_map: dict[int, int] = {}
@@ -335,7 +342,7 @@ def copy_mesh(out: Writer, src: Glb, mesh_node: int, keep: list[int] | None,
     renumber[used] = np.arange(len(used))
 
     new_prims = []
-    for prim in prims:
+    for rip_index, prim in zip(keep, prims):
         attrs = {}
         for name, acc in prim["attributes"].items():
             key = (name, acc)
@@ -355,6 +362,11 @@ def copy_mesh(out: Writer, src: Glb, mesh_node: int, keep: list[int] | None,
                "mode": prim.get("mode", 4)}
         if "material" in prim:
             new["material"] = material(prim["material"])
+        # one bit per segment: build-actor and the level extraction read it (primitive_segments)
+        mask = sum(1 << int(bit) for bit, (first, last) in (segments or {}).items()
+                   if first <= rip_index <= last)
+        if mask:
+            new["extras"] = {"segments": mask}
         new_prims.append(new)
     out.json["meshes"].append({"name": mesh.get("name", "mesh"), "primitives": new_prims})
     node = out.json["nodes"][mesh_node]
@@ -489,7 +501,8 @@ def build_model(ctx: Context, name: str, entry: dict) -> "Writer":
         if worst > 1e-3:
             sys.exit(f"{name}: the bind poses of the mesh and the skeleton differ (max {worst})")
     mesh_node, node_map = copy_skeleton(out, anim_src)
-    copy_mesh(out, mesh, mesh_node, entry.get("prims"), remap, textures, entry.get("recolor"), name)
+    copy_mesh(out, mesh, mesh_node, entry.get("prims"), remap, textures, entry.get("recolor"), name,
+              entry.get("segments"))
     copy_animations(out, anim_src, node_map, entry.get("padding", 0), entry.get("clips"),
                     entry.get("clip_prefix", ""))
     out.json["meshes"][0]["name"] = f"{name}-lod0"

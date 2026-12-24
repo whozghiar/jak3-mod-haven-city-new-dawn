@@ -894,6 +894,13 @@ tfrag3::PackedTimeOfDay pack_time_of_day(const std::vector<math::Vector<u8, 32>>
   return colors;
 }
 
+u32 primitive_segments(const tinygltf::Primitive& prim) {
+  if (!prim.extras.IsObject() || !prim.extras.Has("segments")) {
+    return 0;
+  }
+  return (u32)prim.extras.Get("segments").GetNumberAsInt();
+}
+
 void process_normal_merc_draw(const tinygltf::Model& model,
                               MercExtractData& out,
                               u32 tex_offset,

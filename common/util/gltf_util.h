@@ -188,7 +188,16 @@ struct MercExtractData {
   std::vector<math::Vector3f> normals;
   std::vector<JointsAndWeights> joints_and_weights;
   tfrag3::MercModel new_model;
+  // for each effect of new_model, its mesh segments (primitive_segments): 0 is always drawn
+  std::vector<u32> effect_segments;
 };
+
+/*!
+ * The mesh segments of a primitive, a bit mask from its custom property "segments" (0: none, always
+ * drawn). The game hides a segment through the model's segment table (setup-masks): a vehicle's
+ * intact, dented and broken parts are segments, one shown at a time.
+ */
+u32 primitive_segments(const tinygltf::Primitive& prim);
 
 // Data produced by loading a replacement model
 struct MercSwapData {

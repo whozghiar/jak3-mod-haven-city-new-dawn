@@ -547,19 +547,22 @@ level port: `bop-hellcat-blue` and `bop-guard-bike-blue`, from the rip of Jak 2'
 by `game.gp` (`build-actor`) into `CTYPESA` and baked into `ctypesa.fr3` by `task extract`. The mod's
 texture pack is unchanged.
 
-**Intact parts only.** Jak 2's Hellcat and guard bike hold each section in three states, intact,
-damaged and broken, and the game shows one of them by the vehicle's damage. A build-actor model
-has no segment table, so a model of the whole rip draws the three states over each other: the
-textures look layered. Every Hellcat and guard bike model of the mod keeps the intact state's
-primitives alone (`"prims"`): 46 to 88 of the Hellcat's rip, 11 to 21 of the guard bike's, in
-`models.jsonc` and the port manifest. They stay intact-looking when hit. How the primitives were
-found: Lisp wiki, `jak3.md`, 4.35.
+**Damage states.** Jak 2's Hellcat and guard bike hold each section in three states, intact, dented
+and broken, and the vehicle's code shows one of them by the hits it took, through the model's
+segment table (`setup-masks`). Every Hellcat and guard bike model of the mod gives each state the
+mesh segment it has in Jak 2 (`"segments"`, segment then first and last primitive of the rip, in
+`models.jsonc` and the port manifest), and `build-actor` writes the table from them. The Hellcat
+keeps Jak 3's `damage-seg-array`, the same as Jak 2's; the guard bike's constants set Jak 2's own
+(`*hj2-guard-bike-constants*`, `*mod-haven-city-breath-of-peace-bike-constants*`). How the segments
+were found: Lisp wiki, `jak3.md`, 4.35.
+
+![New Dawn's blue Hellcat intact, dented and broken (test `ships-damage`, brightened)](../../img/mod/ships-hellcat-damage.jpg)
 
 ![A blue anti-air turret](../../img/mod/turret-blue.jpg)
 
 | | |
 |---|---|
-| ![Breath of Peace's Hellcat in red and in blue, intact parts only (test `ships-look`)](../../img/mod/ships-hellcats-blue-red.jpg) | ![Breath of Peace's guard bike in red and in blue (test `ships-look`)](../../img/mod/ships-bikes-blue-red.jpg) |
+| ![Breath of Peace's Hellcat in red and in blue, intact (test `ships-look`)](../../img/mod/ships-hellcats-blue-red.jpg) | ![Breath of Peace's guard bike in red and in blue (test `ships-look`)](../../img/mod/ships-bikes-blue-red.jpg) |
 
 | | |
 |---|---|

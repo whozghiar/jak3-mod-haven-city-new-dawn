@@ -55,7 +55,7 @@ city's vanilla files without the mode's CWI code, so each hook that calls into t
 | `dgos/game.gd`, `dgos/cwi.gd` | The two new objects. |
 | `dgos/ctypesa.gd` | `bop-hellcat-blue-ag` and `bop-guard-bike-blue-ag`, art block kept sorted by decreasing size. |
 | `game.gp` | `build-actor` of the two models. |
-| `custom_assets/jak3/models/models.jsonc` | The two models' recipe for master-dev's `mod_models`: Jak 2's `LWIDEA.DGO` rip, its Hellcat and its guard bike (the bike's primitives only), recolored red to blue on the textures named (hues -15 to 15, rotated 217 degrees, saturation 0.3 or more). |
+| `custom_assets/jak3/models/models.jsonc` | The two models' recipe for master-dev's `mod_models`: Jak 2's `LWIDEA.DGO` rip, its Hellcat and its guard bike with their damage states (`"segments"`), recolored red to blue on the textures named (hues -15 to 15, rotated 217 degrees, saturation 0.3 or more). |
 
 Jak 3's `cgo-file` finds a new `.gc` by name under `goal_src/jak3` (`set-gsrc-folder!` indexes the
 tree), so `game.gp` needs no change.

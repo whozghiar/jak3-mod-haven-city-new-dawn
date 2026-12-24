@@ -1,5 +1,8 @@
 #include "MercExtract.h"
 
+#include <map>
+#include <tuple>
+
 #include "common/log/log.h"
 #include "common/util/gltf_util.h"
 
@@ -14,7 +17,8 @@ void extract(const std::string& name,
              u32 tex_offset) {
   ASSERT(out.new_vertices.empty());
 
-  std::map<std::pair<int, int>, tfrag3::MercDraw> draw_by_material;
+  // (segments, material, node)
+  std::map<std::tuple<u32, int, int>, tfrag3::MercDraw> draw_by_material;
   int mesh_count = 0;
   int prim_count = 0;
   int joints = 3;
@@ -77,7 +81,7 @@ void extract(const std::string& name,
         }
 
         // real draw details will be filled out in the next loop.
-        auto& draw = draw_by_material[{prim.material, n.node_idx}];
+        auto& draw = draw_by_material[{gltf_util::primitive_segments(prim), prim.material, n.node_idx}];
         draw.mode = gltf_util::make_default_draw_mode();  // todo rm
         draw.tree_tex_id = 0;                             // todo rm
         draw.num_triangles += prim_indices.size() / 3;
@@ -89,49 +93,52 @@ void extract(const std::string& name,
     }
   }
 
-  tfrag3::MercEffect e;
-  // the translucent draws (alpha blend on): an effect of their own, which the game draws in a
-  // translucent bucket, after the opaque geometry (build_actor's generate_merc_effects)
-  tfrag3::MercEffect blend_eff;
-  tfrag3::MercEffect envmap_eff;
-  envmap_eff.has_envmap = false;
+  // the effects of the primitives sharing the same segments (one group, 0, without segments): the
+  // game's segment table hides whole effects
+  struct EffectGroup {
+    tfrag3::MercEffect normal;
+    // the translucent draws (alpha blend on): an effect of their own, which the game draws in a
+    // translucent bucket, after the opaque geometry (build_actor's generate_merc_effects)
+    tfrag3::MercEffect blend;
+    tfrag3::MercEffect envmap;
+  };
+  std::map<u32, EffectGroup> groups;
   out.new_model.name = name;
   out.new_model.max_bones = joints;
   out.new_model.max_draws = 0;
 
   for (const auto& [key, d_] : draw_by_material) {
-    int mat_idx = key.first;
+    auto& group = groups[std::get<0>(key)];
+    int mat_idx = std::get<1>(key);
     if (mat_idx < 0 || !gltf_util::material_has_envmap(model.materials[mat_idx]) ||
         !gltf_util::envmap_is_valid(model.materials[mat_idx])) {
-      gltf_util::process_normal_merc_draw(model, out, tex_offset, e, mat_idx, d_);
-      if (e.all_draws.back().mode.get_ab_enable()) {
-        blend_eff.all_draws.push_back(e.all_draws.back());
-        e.all_draws.pop_back();
+      gltf_util::process_normal_merc_draw(model, out, tex_offset, group.normal, mat_idx, d_);
+      if (group.normal.all_draws.back().mode.get_ab_enable()) {
+        group.blend.all_draws.push_back(group.normal.all_draws.back());
+        group.normal.all_draws.pop_back();
       }
     } else {
-      envmap_eff.has_envmap = true;
-      gltf_util::process_envmap_merc_draw(model, out, tex_offset, envmap_eff, mat_idx, d_);
+      group.envmap.has_envmap = true;
+      gltf_util::process_envmap_merc_draw(model, out, tex_offset, group.envmap, mat_idx, d_);
     }
   }
 
-  // in case a model only has envmap draws, we don't push the normal merc effect
-  if (!e.all_draws.empty()) {
-    out.new_model.effects.push_back(e);
-  }
-  if (!blend_eff.all_draws.empty()) {
-    out.new_model.effects.push_back(blend_eff);
-  }
-  if (envmap_eff.has_envmap) {
-    out.new_model.effects.push_back(envmap_eff);
+  for (const auto& [segments, group] : groups) {
+    // in case a model only has envmap draws, we don't push the normal merc effect
+    for (const auto* effect : {&group.normal, &group.blend, &group.envmap}) {
+      if (!effect->all_draws.empty()) {
+        out.new_model.effects.push_back(*effect);
+        out.effect_segments.push_back(segments);
+      }
+    }
   }
 
   for (auto& effect : out.new_model.effects) {
     out.new_model.max_draws += effect.all_draws.size();
   }
 
-  lg::info("total of {} unique materials ({} normal, {} translucent, {} envmap)",
-           out.new_model.max_draws, e.all_draws.size(), blend_eff.all_draws.size(),
-           envmap_eff.all_draws.size());
+  lg::info("total of {} unique materials in {} effects", out.new_model.max_draws,
+           out.new_model.effects.size());
   lg::info("Merged {} meshes and {} prims into {} vertices", mesh_count, prim_count,
            out.new_vertices.size());
 }

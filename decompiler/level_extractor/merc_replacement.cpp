@@ -1,5 +1,8 @@
 #include "merc_replacement.h"
 
+#include <map>
+#include <utility>
+
 using namespace gltf_util;
 
 namespace decompiler {
@@ -157,7 +160,8 @@ void extract(const std::string& name,
              bool& has_custom_weights) {
   ASSERT(out.new_vertices.empty());
 
-  std::map<int, tfrag3::MercDraw> draw_by_material;
+  // (segments, material)
+  std::map<std::pair<u32, int>, tfrag3::MercDraw> draw_by_material;
   int mesh_count = 0;
   int prim_count = 0;
   int joints = 3;
@@ -207,7 +211,7 @@ void extract(const std::string& name,
         }
 
         // TODO: just putting it all in one material
-        auto& draw = draw_by_material[prim.material];
+        auto& draw = draw_by_material[{gltf_util::primitive_segments(prim), prim.material}];
         draw.mode = gltf_util::make_default_draw_mode();  // todo rm
         draw.tree_tex_id = 0;                             // todo rm
         draw.num_triangles += prim_indices.size() / 3;
@@ -220,40 +224,55 @@ void extract(const std::string& name,
     }
   }
 
-  tfrag3::MercEffect e;
-  tfrag3::MercEffect envmap_eff;
-  envmap_eff.has_envmap = false;
+  // one group of effects per set of mesh segments (0 without segments): the game's segment table,
+  // which build-actor writes with the same grouping (goalc/build_actor/common/MercExtract.cpp), hides
+  // whole effects by their index, so the two must stay in the same order
+  struct EffectGroup {
+    tfrag3::MercEffect normal;
+    tfrag3::MercEffect blend;
+    tfrag3::MercEffect envmap;
+  };
+  std::map<u32, EffectGroup> groups;
   out.new_model.name = name;
   // if we have a skeleton, use that joint count, otherwise use a high default value since the model
   // we replace can have more
   out.new_model.max_bones = joints != 3 ? joints : 100;
   out.new_model.max_draws = 0;
 
-  for (const auto& [mat_idx, d_] : draw_by_material) {
-    const auto& mat = model.materials[mat_idx];
+  const bool has_segments = !draw_by_material.empty() && draw_by_material.rbegin()->first.first != 0;
+  for (const auto& [key, d_] : draw_by_material) {
+    auto& group = groups[key.first];
+    const int mat_idx = key.second;
     if (mat_idx < 0 || !gltf_util::material_has_envmap(model.materials[mat_idx]) ||
         !gltf_util::envmap_is_valid(model.materials[mat_idx])) {
-      gltf_util::process_normal_merc_draw(model, out, tex_offset, e, mat_idx, d_);
+      gltf_util::process_normal_merc_draw(model, out, tex_offset, group.normal, mat_idx, d_);
+      // the translucent draws apart, as build-actor does
+      if (has_segments && group.normal.all_draws.back().mode.get_ab_enable()) {
+        group.blend.all_draws.push_back(group.normal.all_draws.back());
+        group.normal.all_draws.pop_back();
+      }
     } else {
-      envmap_eff.has_envmap = true;
-      gltf_util::process_envmap_merc_draw(model, out, tex_offset, envmap_eff, mat_idx, d_);
+      group.envmap.has_envmap = true;
+      gltf_util::process_envmap_merc_draw(model, out, tex_offset, group.envmap, mat_idx, d_);
     }
   }
 
-  // in case a model only has envmap draws, we don't push the normal merc effect
-  if (!e.all_draws.empty()) {
-    out.new_model.effects.push_back(e);
-  }
-  if (envmap_eff.has_envmap) {
-    out.new_model.effects.push_back(envmap_eff);
+  for (const auto& [segments, group] : groups) {
+    // in case a model only has envmap draws, we don't push the normal merc effect
+    for (const auto* effect : {&group.normal, &group.blend, &group.envmap}) {
+      if (!effect->all_draws.empty()) {
+        out.new_model.effects.push_back(*effect);
+        out.effect_segments.push_back(segments);
+      }
+    }
   }
 
   for (auto& effect : out.new_model.effects) {
     out.new_model.max_draws += effect.all_draws.size();
   }
 
-  lg::info("total of {} unique materials ({} normal, {} envmap)", out.new_model.max_draws,
-           e.all_draws.size(), envmap_eff.all_draws.size());
+  lg::info("total of {} unique materials in {} effects", out.new_model.max_draws,
+           out.new_model.effects.size());
   lg::info("Merged {} meshes and {} prims into {} vertices", mesh_count, prim_count,
            out.new_vertices.size());
 }

@@ -1854,12 +1854,27 @@ his right, 1 m up, side on to the camera. Prints the art group it draws. Returns
     )
   )
 
-(defbehavior smoke-show-pair process ((a skeleton-group) (b skeleton-group) (ahead float) (side float) (shot string))
+;; the mesh segments a guard vehicle hides in each damage state, intact, dented, broken: the Hellcat's,
+;; then the guard bike's (Jak 2's models, whose segments hold one state of one section each)
+(define *smoke-damage-hide* (new 'static 'array int32 6 #x1fe #x1e1e #x1fe0 #x1e #x66 #x78))
+
+(defbehavior smoke-show-pair process ((a skeleton-group) (b skeleton-group) (ahead float) (side float) (shot string) (hide int))
   "Show a (blue) on the left and b (red) on the right, side meters off Jak's line, ahead meters in front
-of him; check both are drawn; take the picture shot with the HUD hidden; then remove them."
+of him, without the mesh segments of the mask hide (a manipy starts with every one, so with all its
+damage states at once); check both are drawn, some of their effects hidden; take the picture shot with
+the HUD hidden; then remove them."
   (let ((ha (smoke-show-model a ahead (- side)))
         (hb (smoke-show-model b ahead side))
         )
+    (dotimes (i 2)
+      (let ((m (the-as process-drawable (handle->process (if (zero? i) ha hb)))))
+        (when m
+          (setup-masks (-> m draw) 0 hide)
+          (format 0 "SMOKE ~S hides segments #x~X effects #x~X~%" shot (-> m draw seg-mask) (-> m draw effect-mask))
+          (smoke-check "its other damage states are hidden" (nonzero? (-> m draw effect-mask)))
+          )
+        )
+      )
     (let ((t0 (-> *display* real-clock frame-counter)))
       (while (< (- (-> *display* real-clock frame-counter) t0) (seconds 2))
         (hide-hud-quick #t)
@@ -1876,6 +1891,47 @@ of him; check both are drawn; take the picture shot with the HUD hidden; then re
         (deactivate (handle->process hb))
         )
     )
+  (none)
+  )
+
+(defbehavior smoke-damage-parked process ((tt traffic-type) (sym symbol) (ahead float) (shot0 string) (shot1 string) (shot2 string))
+  "Park a guard vehicle of the traffic type tt, of the type named sym, ahead meters in front of Jak and
+hit it on every section with the game's own apply-damage, in small hits, until it is dented, then
+broken: what it draws must change each time. A picture of each state (shot0 to shot2)."
+  (send-event *traffic-manager* 'deactivate-by-type tt)
+  (smoke-wait 0.5)
+  (smoke-park tt ahead 0.0)
+  (smoke-wait 1.5)
+  (smoke-check "the guard vehicle is parked" (smoke-closest sym))
+  (dotimes (state 3)
+    (let ((v (the-as rigid-body-object (smoke-closest sym)))
+          (hit (new 'stack 'rigid-body-impact))
+          (n 0)
+          )
+      (when v
+        (set! (-> hit prim-id) (the-as uint 15))
+        (let ((before (-> v draw seg-mask)))
+          (while (and (> state 0) (< n 5000) (= before (-> v draw seg-mask)))
+            (apply-damage v 0.002 hit)
+            (+! n 1)
+            )
+          )
+        (format 0 "SMOKE damage ~S state ~D hits ~D seg-mask #x~X effect-mask #x~X~%"
+                (smoke-art-name v) state n (-> v draw seg-mask) (-> v draw effect-mask))
+        (smoke-check "it draws this damage state alone"
+                     (and (nonzero? (-> v draw effect-mask)) (or (zero? state) (< n 5000))))
+        )
+      )
+    (let ((t0 (-> *display* real-clock frame-counter)))
+      (while (< (- (-> *display* real-clock frame-counter) t0) (seconds 1))
+        (hide-hud-quick #t)
+        (smoke-frame)
+        )
+      )
+    (smoke-shot (cond ((zero? state) shot0) ((= state 1) shot1) (else shot2)))
+    (smoke-wait 0.7)
+    )
+  (send-event *traffic-manager* 'deactivate-by-type tt)
   (none)
   )
 
@@ -2897,19 +2953,19 @@ hj2-war-kg? in Jak 2's), and whom it focuses."
      )
     ((25)
      ;; ships-look: the blue and red Hellcats and guard bikes drawn side by side, Breath of Peace's in
-     ;; Jak 3's port, then New Dawn's in Jak 2's port: one model each (its intact parts only, no
-     ;; damaged part drawn over them), then a blue Hellcat of Jak 2's traffic parked
+     ;; Jak 3's port, then New Dawn's in Jak 2's port: one model each (in its intact state, no
+     ;; damaged part drawn over it), then a blue Hellcat of Jak 2's traffic parked
      ((-> *mod-haven-city-breath-of-peace-menu* entries 0 on-confirm))
      (smoke-invulnerable #t)
      (smoke-step "ctyport-start")
      (start 'play (get-continue-by-name *game-info* "ctyport-start"))
      (smoke-wait 25.0)
-     (smoke-show-pair *bop-hellcat-blue-sg* *bop-hellcat-red-sg* 16.0 5.0 "bop-hellcats")
-     (smoke-show-pair *bop-guard-bike-blue-sg* *bop-guard-bike-red-sg* 8.0 2.5 "bop-bikes")
+     (smoke-show-pair *bop-hellcat-blue-sg* *bop-hellcat-red-sg* 16.0 5.0 "bop-hellcats" (-> *smoke-damage-hide* 0))
+     (smoke-show-pair *bop-guard-bike-blue-sg* *bop-guard-bike-red-sg* 8.0 2.5 "bop-bikes" (-> *smoke-damage-hide* 3))
      (mod-haven-city-breath-of-peace-set-enabled #f)
      (smoke-go #f "hj2-ctyport-start" 25.0)
-     (smoke-show-pair *hj2-hellcat-blue-sg* *hj2-hellcat-red-sg* 16.0 5.0 "nd-hellcats")
-     (smoke-show-pair *hj2-guard-bike-sg* *hj2-guard-bike-red-sg* 8.0 2.5 "nd-bikes")
+     (smoke-show-pair *hj2-hellcat-blue-sg* *hj2-hellcat-red-sg* 16.0 5.0 "nd-hellcats" (-> *smoke-damage-hide* 0))
+     (smoke-show-pair *hj2-guard-bike-sg* *hj2-guard-bike-red-sg* 8.0 2.5 "nd-bikes" (-> *smoke-damage-hide* 3))
      (smoke-park-shot (traffic-type guard-car) 'h-hellcat "hj2-hellcat-blue" "nd-hellcat-parked" #f)
      )
     ((26)
@@ -3075,6 +3131,45 @@ hj2-war-kg? in Jak 2's), and whom it focuses."
        )
      (mods-menu-close!)
      (mod-haven-city-breath-of-peace-set-enabled #f)
+     )
+    ((30)
+     ;; ships-damage: the damage states of the guard vehicles, intact, dented, broken. Breath of
+     ;; Peace's in Jak 3's port, then New Dawn's in Jak 2's: the blue and the red models side by side
+     ;; in the two damaged states, then a parked Hellcat and guard bike hit until dented, then broken
+     ((-> *mod-haven-city-breath-of-peace-menu* entries 0 on-confirm))
+     (smoke-invulnerable #t)
+     (smoke-step "ctyport-start")
+     (start 'play (get-continue-by-name *game-info* "ctyport-start"))
+     (smoke-wait 25.0)
+     (smoke-show-pair *bop-hellcat-blue-sg* *bop-hellcat-red-sg* 16.0 5.0 "bop-hellcats-1-dented" (-> *smoke-damage-hide* 1))
+     (smoke-show-pair *bop-hellcat-blue-sg* *bop-hellcat-red-sg* 16.0 5.0 "bop-hellcats-2-broken" (-> *smoke-damage-hide* 2))
+     (smoke-show-pair *bop-guard-bike-blue-sg* *bop-guard-bike-red-sg* 8.0 2.5 "bop-bikes-1-dented" (-> *smoke-damage-hide* 4))
+     (smoke-show-pair *bop-guard-bike-blue-sg* *bop-guard-bike-red-sg* 8.0 2.5 "bop-bikes-2-broken" (-> *smoke-damage-hide* 5))
+     (smoke-damage-parked (traffic-type guard-car) 'mod-haven-city-breath-of-peace-hellcat 12.0
+                          "bop-hit-hellcat-0" "bop-hit-hellcat-1" "bop-hit-hellcat-2")
+     (smoke-damage-parked (traffic-type guard-bike) 'mod-haven-city-breath-of-peace-bike 8.0
+                          "bop-hit-bike-0" "bop-hit-bike-1" "bop-hit-bike-2")
+     (mod-haven-city-breath-of-peace-set-enabled #f)
+     (smoke-go #f "hj2-ctyport-start" 25.0)
+     (smoke-show-pair *hj2-hellcat-blue-sg* *hj2-hellcat-red-sg* 16.0 5.0 "nd-hellcats-1-dented" (-> *smoke-damage-hide* 1))
+     (smoke-show-pair *hj2-hellcat-blue-sg* *hj2-hellcat-red-sg* 16.0 5.0 "nd-hellcats-2-broken" (-> *smoke-damage-hide* 2))
+     (smoke-show-pair *hj2-guard-bike-sg* *hj2-guard-bike-red-sg* 8.0 2.5 "nd-bikes-1-dented" (-> *smoke-damage-hide* 4))
+     (smoke-show-pair *hj2-guard-bike-sg* *hj2-guard-bike-red-sg* 8.0 2.5 "nd-bikes-2-broken" (-> *smoke-damage-hide* 5))
+     (smoke-damage-parked (traffic-type guard-car) 'h-hellcat 12.0 "nd-hit-hellcat-0" "nd-hit-hellcat-1" "nd-hit-hellcat-2")
+     (smoke-damage-parked (traffic-type guard-bike) 'hj2-guard-bike 8.0 "nd-hit-bike-0" "nd-hit-bike-1" "nd-hit-bike-2")
+     )
+    ((31)
+     ;; war-gardens: the war on, Jak in each part of the Gardens in turn: the guards out by side, once
+     ;; a second for 30 s; both sides must be there
+     (dotimes (i 2)
+       (smoke-go #t (if (zero? i) "hj2-ctyfarma-burning-bush" "hj2-ctyfarmb-start") 25.0)
+       (smoke-crowd-run 30.0)
+       (smoke-check "the Gardens at war: blue guards" (> (-> *smoke-crowd* sum 0) 0))
+       (smoke-check "the Gardens at war: red or yellow guards" (> (-> *smoke-crowd* sum 1) 0))
+       (smoke-shot (if (zero? i) "gardens-a" "gardens-b"))
+       (smoke-wait 1.0)
+       )
+     (mod-jak2-haven-city-set-war #f)
      )
     )
   (smoke-invulnerable #f)

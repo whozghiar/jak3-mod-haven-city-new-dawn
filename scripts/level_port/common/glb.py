@@ -252,7 +252,8 @@ class Glb:
 
 
 def rebuild_model(src, path, name, keep_prims, collide=None, anims=None, anim_fps=None,
-                  insert_joints=None, recolor=None, texture_dir=None, texture_out=None):
+                  insert_joints=None, recolor=None, texture_dir=None, texture_out=None,
+                  segments=None):
     """<name>.glb for build-actor (written to path) from a model ripped by the decompiler: the kept
     primitives (None: all) with only the vertices they use (the rip shares one buffer), its first
     animation renamed <name>-idle (the name build-actor's def-actor looks up), no collision from
@@ -285,6 +286,9 @@ def rebuild_model(src, path, name, keep_prims, collide=None, anims=None, anim_fp
     original's); when texture_dir (a texture pack's folder) holds <texture>-<name>.png, that file is
     used instead of the recolored one (a hand-retouched variant), and texture_out, when given, gets
     the texture used as <texture>-<name>.png (a folder to make a texture pack of).
+    segments: {bit: [first, last]}, the mesh segments as ranges of the rip's primitives (its numbers,
+    whatever keep_prims): the game hides one by its bit (setup-masks), as it swaps a vehicle's intact,
+    dented and broken parts. Written as a custom property build-actor reads (primitive_segments).
     Returns (vertex count, lo, hi) of the kept vertices."""
     gltf, read = load_glb(src)
     sizes = GLTF_TYPES
@@ -330,7 +334,8 @@ def rebuild_model(src, path, name, keep_prims, collide=None, anims=None, anim_fp
         return len(accessors) - 1
 
     mesh = gltf["meshes"][0]
-    kept = [p for i, p in enumerate(mesh["primitives"]) if keep_prims is None or i in keep_prims]
+    kept_ids = [i for i in range(len(mesh["primitives"])) if keep_prims is None or i in keep_prims]
+    kept = [mesh["primitives"][i] for i in kept_ids]
     attrs = kept[0]["attributes"]
     all_idx = [read(p["indices"]) for p in kept]
     used = sorted({i[0] for idx in all_idx for i in idx})
@@ -347,11 +352,14 @@ def rebuild_model(src, path, name, keep_prims, collide=None, anims=None, anim_fp
             columns[key] = [tuple(joint_map[j] for j in v) for v in columns[key]]
         new_attrs[key] = add(columns[key], fmt, typ, comp, minmax=key == "POSITION")
     prims = []
-    for prim, idx in zip(kept, all_idx):
+    for rip_id, prim, idx in zip(kept_ids, kept, all_idx):
+        mask = sum(1 << int(bit) for bit, (first, last) in (segments or {}).items()
+                   if first <= rip_id <= last)
         prims.append({"attributes": dict(new_attrs),
                       "indices": add([(remap[i[0]],) for i in idx], "I", "SCALAR", 5125,
                                      target=34963),
-                      "material": prim["material"], "mode": 4})
+                      "material": prim["material"], "mode": 4,
+                      **({"extras": {"segments": mask}} if mask else {})})
 
     pts = columns["POSITION"]
     lo = [min(p[i] for p in pts) for i in range(3)]

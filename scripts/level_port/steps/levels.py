@@ -589,7 +589,8 @@ def build_model(ctx, spec):
                                       insert_joints=spec.get("insert_joints"),
                                       recolor=spec.get("recolor"),
                                       texture_dir=f"custom_assets/{port.target.NAME}/texture_replacements/_all",
-                                      texture_out=port.texture_variants_dir)
+                                      texture_out=port.texture_variants_dir,
+                                      segments=spec.get("segments"))
     print(f"    {model}: {verts} vertices, bounds {lo} - {hi}")
 
 

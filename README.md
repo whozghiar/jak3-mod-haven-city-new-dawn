@@ -80,6 +80,10 @@ Jak 2's city comes with its citizens, guards and vehicles (Jak 2's own Hellcats,
 |---|---|
 | ![Jak 2's Hellcat in red and in blue, in Jak 3's port](docs/img/mod/ships-hellcats-blue-red.jpg) | ![Jak 2's guard bike in red and in blue, in Jak 3's port](docs/img/mod/ships-bikes-blue-red.jpg) |
 
+Hellcats and guard bikes, red or blue, here and in Breath of Peace, show their damage: their hull dents, then breaks apart.
+
+![A blue Hellcat intact, then dented, then broken](docs/img/mod/ships-hellcat-damage.jpg)
+
 **Try it:** switch **Enabled** on, then **War between KG and FF**, then **Warp to a district** > **Slums: the hideout's street**, and walk towards the fighting.
 
 ### Step 4: come back to Jak 3
